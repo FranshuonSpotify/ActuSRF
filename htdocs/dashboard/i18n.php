@@ -185,6 +185,10 @@ $GLOBALS['PL_I18N'] = [
         'error.rev_desfasado'        => 'Tu copresidente ha guardado mientras editabas. Recarga la página y repite el cambio.',
         'error.escritura'            => 'No se ha podido guardar. Vuelve a intentarlo; si sigue fallando, avisa al admin.',
         'error.csrf'                 => 'La sesión ha caducado. Recarga la página y vuelve a enviar el formulario.',
+        'posicion.por' => 'POR',
+        'posicion.def' => 'DEF',
+        'posicion.med' => 'MED',
+        'posicion.ata' => 'ATA',
     ],
     'en' => [
         'login.titulo' => 'Squad dashboard',
@@ -310,6 +314,10 @@ $GLOBALS['PL_I18N'] = [
         'error.rev_desfasado' => 'Your co-president saved while you were editing. Reload the page and make the change again.',
         'error.escritura' => 'It couldn\'t be saved. Try again; if it keeps failing, tell the admin.',
         'error.csrf' => 'Your session has expired. Reload the page and submit the form again.',
+        'posicion.por' => 'GK',
+        'posicion.def' => 'DF',
+        'posicion.med' => 'MF',
+        'posicion.ata' => 'FW',
     ],
     'pt' => [
         'login.titulo' => 'Painel de plantéis',
@@ -435,6 +443,10 @@ $GLOBALS['PL_I18N'] = [
         'error.rev_desfasado' => 'O teu copresidente guardou enquanto editavas. Recarrega a página e repete a alteração.',
         'error.escritura' => 'Não foi possível guardar. Tenta de novo; se continuar a falhar, avisa o admin.',
         'error.csrf' => 'A sessão expirou. Recarrega a página e volta a enviar o formulário.',
+        'posicion.por' => 'GR',
+        'posicion.def' => 'DEF',
+        'posicion.med' => 'MED',
+        'posicion.ata' => 'AV',
     ],
     'it' => [
         'login.titulo' => 'Dashboard delle rose',
@@ -560,6 +572,10 @@ $GLOBALS['PL_I18N'] = [
         'error.rev_desfasado' => 'Il tuo copresidente ha salvato mentre modificavi. Ricarica la pagina e ripeti la modifica.',
         'error.escritura' => 'Non è stato possibile salvare. Riprova; se continua a fallire, avvisa l\'admin.',
         'error.csrf' => 'La sessione è scaduta. Ricarica la pagina e invia di nuovo il modulo.',
+        'posicion.por' => 'POR',
+        'posicion.def' => 'DIF',
+        'posicion.med' => 'CEN',
+        'posicion.ata' => 'ATT',
     ],
     'fr' => [
         'login.titulo' => 'Tableau de bord des effectifs',
@@ -685,6 +701,10 @@ $GLOBALS['PL_I18N'] = [
         'error.rev_desfasado' => 'Ton coprésident a enregistré pendant que tu modifiais. Recharge la page et refais le changement.',
         'error.escritura' => 'L\'enregistrement a échoué. Réessaie ; si ça continue, préviens l\'admin.',
         'error.csrf' => 'La session a expiré. Recharge la page et renvoie le formulaire.',
+        'posicion.por' => 'GB',
+        'posicion.def' => 'DEF',
+        'posicion.med' => 'MIL',
+        'posicion.ata' => 'ATT',
     ],
     'ja' => [
         'login.titulo' => 'ロースター管理画面',
@@ -810,6 +830,10 @@ $GLOBALS['PL_I18N'] = [
         'error.rev_desfasado' => '編集中に共同会長が保存しました。ページを再読み込みして、変更をやり直してください。',
         'error.escritura' => '保存できませんでした。もう一度お試しください。失敗が続く場合は管理者に連絡してください。',
         'error.csrf' => 'セッションの有効期限が切れました。ページを再読み込みして、フォームをもう一度送信してください。',
+        'posicion.por' => 'GK',
+        'posicion.def' => 'DF',
+        'posicion.med' => 'MF',
+        'posicion.ata' => 'FW',
     ],
     'ko' => [
         'login.titulo' => '로스터 대시보드',
@@ -935,6 +959,10 @@ $GLOBALS['PL_I18N'] = [
         'error.rev_desfasado' => '편집하는 동안 공동 구단주가 저장했습니다. 페이지를 새로고침하고 변경을 다시 하세요.',
         'error.escritura' => '저장하지 못했습니다. 다시 시도하세요. 계속 실패하면 관리자에게 알리세요.',
         'error.csrf' => '세션이 만료되었습니다. 페이지를 새로고침하고 양식을 다시 제출하세요.',
+        'posicion.por' => 'GK',
+        'posicion.def' => 'DF',
+        'posicion.med' => 'MF',
+        'posicion.ata' => 'FW',
     ],
     'pl' => [
         'login.titulo' => 'Panel kadr',
@@ -1060,6 +1088,10 @@ $GLOBALS['PL_I18N'] = [
         'error.rev_desfasado' => 'Twój współprezes zapisał zmiany, gdy edytowałeś. Odśwież stronę i powtórz zmianę.',
         'error.escritura' => 'Nie udało się zapisać. Spróbuj ponownie; jeśli nadal nie działa, daj znać adminowi.',
         'error.csrf' => 'Sesja wygasła. Odśwież stronę i wyślij formularz ponownie.',
+        'posicion.por' => 'BR',
+        'posicion.def' => 'OBR',
+        'posicion.med' => 'POM',
+        'posicion.ata' => 'NAP',
     ],
     'bg' => [
         'login.titulo' => 'Табло на отборите',
@@ -1185,6 +1217,10 @@ $GLOBALS['PL_I18N'] = [
         'error.rev_desfasado' => 'Съпрезидентът ти е запазил, докато редактираше. Презареди страницата и направи промяната отново.',
         'error.escritura' => 'Не успяхме да запазим. Опитай отново; ако продължава да не става, съобщи на администратора.',
         'error.csrf' => 'Сесията е изтекла. Презареди страницата и изпрати формуляра отново.',
+        'posicion.por' => 'ВР',
+        'posicion.def' => 'ЗАЩ',
+        'posicion.med' => 'ПОЛ',
+        'posicion.ata' => 'НАП',
     ],
     'sr' => [
         'login.titulo' => 'Табла тимова',
@@ -1310,6 +1346,10 @@ $GLOBALS['PL_I18N'] = [
         'error.rev_desfasado' => 'Твој копредседник је сачувао док си уређивао. Освежи страницу и понови измену.',
         'error.escritura' => 'Чување није успело. Покушај поново; ако и даље не ради, јави админу.',
         'error.csrf' => 'Сесија је истекла. Освежи страницу и поново пошаљи формулар.',
+        'posicion.por' => 'ГОЛ',
+        'posicion.def' => 'ОДБ',
+        'posicion.med' => 'ВЕЗ',
+        'posicion.ata' => 'НАП',
     ],
 ];
 
@@ -1389,6 +1429,26 @@ function plTextoEs(string $clave, array $marcadores = []): string
 function plFaseTexto(string $fase): string
 {
     return plT('fase.' . strtolower($fase));
+}
+
+// Abreviatura de una posición en el idioma activo — no es una traducción
+// literal de POR/DEF/MED/ATA, es la sigla real que usa el fútbol de cada
+// país (GK en inglés, BR en polaco, ВР en búlgaro…), el mismo criterio que
+// ya sigue _fuente/dict.js para el resto del sitio.
+//
+// El pegado masivo puede traer cualquier texto tecleado, aún sin validar
+// (dominio.php lo rechaza después, no antes): si $posicion no es ninguna de
+// las cuatro reconocidas, no hay traducción que inventar para un error
+// todavía sin resolver — se devuelve tal cual, en vez de un '[clave]' feo.
+function plPosicionTexto(string $posicion): string
+{
+    global $PL_I18N;
+    $clave  = 'posicion.' . strtolower($posicion);
+    $idioma = $GLOBALS['PL_IDIOMA_ACTUAL'] ?? 'es';
+    if (!isset($PL_I18N[$idioma][$clave]) && !isset($PL_I18N['es'][$clave])) {
+        return $posicion;
+    }
+    return plT($clave);
 }
 
 // Selector de idioma con la forma del de la web pública: un botón con la

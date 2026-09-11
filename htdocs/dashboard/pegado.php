@@ -137,7 +137,7 @@ plCabecera(plT('pegado.titulo'), 'plantilla', $fase);
               <tr<?= $l['error'] !== null ? ' class="con-error"' : '' ?>>
                 <td class="cifra"><?= plEsc($l['n']) ?></td>
                 <td><?= plEsc($l['nombre'] !== '' ? $l['nombre'] : $l['texto']) ?></td>
-                <td><?= plEsc($l['posicion']) ?></td>
+                <td><?= plEsc(plPosicionTexto($l['posicion'])) ?></td>
                 <td class="cifra"><?= plEsc($l['tier']) ?></td>
                 <td class="cifra"><?= $l['error'] === null ? plEsc(plM($l['salario'])) : '' ?></td>
                 <td><?= plEsc($l['error'] === null ? plT('pegado.linea_ok') : plT($l['error'])) ?></td>
