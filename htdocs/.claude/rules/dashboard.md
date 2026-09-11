@@ -81,3 +81,29 @@ paths:
   `config/secrets.example.php`, y solo añadiendo líneas.
 - Añadir Composer, npm, un framework, un ORM o un paso de build.
 - Crear códigos de tier fuera de los diez de `tiers.json`.
+
+## Excepción autorizada: Tesseract.js en pegado.php
+
+**Corrige cualquier lectura anterior de "nunca CDN de JS" — esta es la única
+excepción, decidida expresamente por el propietario.** El reconocimiento de
+capturas de pantalla de `pegado.php` carga
+`https://cdn.jsdelivr.net/npm/tesseract.js@<versión exacta>/dist/tesseract.min.js`
+bajo demanda (solo cuando se pulsa el botón de leer una imagen, nunca en el
+resto de pantallas). Motivo: hacer OCR en PHP puro no es viable en hosting
+compartido sin binarios nuevos, y una API de pago rompería la política de
+coste cero del subproyecto; una librería cliente que corre en el propio
+navegador del presidente es el único camino que no rompe ninguna de las dos
+cosas a la vez.
+
+- **Pinnada a una versión exacta, nunca `@latest`** — igual que Google Fonts
+  y que Phosphor Icons en `tcg_srf/`. `test_pegado.php` lo comprueba.
+- La imagen **nunca sale del navegador ni pasa por el servidor**: Tesseract.js
+  la procesa en el propio dispositivo. El resultado solo rellena el
+  `<textarea>` que ya existía; el POST a `pegado.php` sigue siendo texto
+  plano, validado en servidor exactamente igual que un pegado manual.
+- La lógica de "líneas reconocidas → filas Nombre;POS;TIER" vive en
+  `dashboard/js/pegado_ocr.js`, sin DOM ni Tesseract, para poder probarla con
+  un script de Node normal (`dashboard/tests/test_pegado_ocr.js`, sin
+  framework, sin npm — igual que `_fuente/test-intl-equipos.js`).
+- No se autoriza ninguna otra librería nueva a partir de este precedente sin
+  la misma conversación explícita: esto no reabre la regla en general.

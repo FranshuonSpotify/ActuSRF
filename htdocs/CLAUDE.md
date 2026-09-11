@@ -100,7 +100,10 @@ JSON de temporada) → `dashboard/dominio.php` (valida cap, 20, cláusulas) →
 7. **Toda regla se revalida en servidor.** El contador en vivo de cláusulas es
    comodidad; la verdad la decide `dominio.php`.
 8. **Comentarios en español, explicando el porqué**, no el qué.
-9. **Nada de dependencias nuevas.** Ni Composer, ni npm, ni CDN de JS.
+9. **Nada de dependencias nuevas.** Ni Composer, ni npm, ni CDN de JS. **Única
+   excepción, decidida expresamente:** Tesseract.js por CDN, solo en
+   `pegado.php`, para el reconocimiento de capturas — ver
+   `.claude/rules/dashboard.md`. No es una puerta abierta a más librerías.
 
 ## Sistema de diseño
 
