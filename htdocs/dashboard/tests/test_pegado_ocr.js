@@ -6,7 +6,7 @@
 //   node dashboard/tests/test_pegado_ocr.js
 
 const assert = require('assert');
-const { normalizarPosicion, normalizarTier, esRuidoNumerico, filasDesdeLineas } = require('../js/pegado_ocr.js');
+const { normalizarPosicion, normalizarTier, esRuidoNumerico, esRuidoConocido, filasDesdeLineas } = require('../js/pegado_ocr.js');
 
 let fallos = 0;
 function verificar(descripcion, condicion) {
@@ -31,6 +31,19 @@ verificar('MF (inglés) normaliza a MED', normalizarPosicion('MF') === 'MED');
 verificar('ATT (italiano/francés) normaliza a ATA', normalizarPosicion('ATT') === 'ATA');
 verificar('una palabra que no es ninguna posición no normaliza a nada', normalizarPosicion('XYZ') === null);
 verificar('un nombre de jugador tampoco cuela como posición', normalizarPosicion('Endou') === null);
+
+// -- palabras completas en español: la hoja de cálculo real que motivó esto -
+verificar('Portero normaliza a POR', normalizarPosicion('Portero') === 'POR');
+verificar('Guardameta también', normalizarPosicion('Guardameta') === 'POR');
+verificar('Defensa normaliza a DEF', normalizarPosicion('Defensa') === 'DEF');
+verificar('Central también (defensa central)', normalizarPosicion('Central') === 'DEF');
+verificar('Mediocentro normaliza a MED', normalizarPosicion('Mediocentro') === 'MED');
+verificar('Delantero normaliza a ATA', normalizarPosicion('Delantero') === 'ATA');
+verificar('un acento no rompe la coincidencia (Líbero)', normalizarPosicion('Líbero') === 'DEF');
+verificar('mayúsculas o minúsculas da igual (PORTERO)', normalizarPosicion('PORTERO') === 'POR');
+
+verificar('en inglés, Goalkeeper también normaliza', normalizarPosicion('Goalkeeper') === 'POR');
+verificar('y Forward', normalizarPosicion('Forward') === 'ATA');
 
 // -- normalizarTier: los diez tiers exactos, nada más --------------------
 for (const t of ['S++', 'S+', 'S', 'A+', 'A', 'A-', 'B+', 'B', 'B-', 'C']) {
@@ -63,6 +76,27 @@ verificar('Goenji se descarta entero por no traer tier', !filas.some((f) => f.st
 verificar('Kabeyama (una sola palabra) no genera ninguna fila', !filas.some((f) => f.startsWith('Kabeyama')));
 verificar('Kidou entra con GK normalizado a POR', filas.includes('Kidou Yuuto;POR;A+'));
 verificar('solo las tres líneas válidas producen fila: exactamente 3', filas.length === 3);
+
+// -- caso real: hoja de cálculo con posición completa + columna de afinidad -
+// La captura que motivó esto: #, Nombre, Posición (palabra completa),
+// Afinidad (columna de más), Tier, Salario. "Afinidad"/"Justicia"/etc. no
+// son ni posición ni tier: tienen que ignorarse, no colarse en el nombre.
+verificar('"Justicia" (columna de afinidad) es ruido conocido', esRuidoConocido('Justicia'));
+verificar('"Contraataque" también', esRuidoConocido('Contraataque'));
+verificar('pero un nombre normal no lo es', !esRuidoConocido('Beluga'));
+
+const filasReales = filasDesdeLineas([
+    linea('1', 'Beluga', 'Portero', 'Afinidad', 'B+', '8,00', 'M€'),
+    linea('2', 'Tinkel', 'Urmia', 'Defensa', 'Afinidad', 'B', '6,00', 'M€'),
+    linea('7', 'Harry', 'Dwind', 'Delantero', 'Centro', 'Juego', 'Sucio', 'A-', '14,00', 'M€'),
+    linea('18', 'Cary', 'Lancaster', '2,00', 'M€'),   // sin posición asignada aún: se descarta
+]);
+verificar('Beluga entra como POR, sin que "Afinidad" ensucie el nombre', filasReales.includes('Beluga;POR;B+'));
+verificar('Tinkel Urmia entra como DEF con nombre de dos palabras', filasReales.includes('Tinkel Urmia;DEF;B'));
+verificar('"Delantero Centro" (dos palabras) normaliza junto a ATA', filasReales.includes('Harry Dwind;ATA;A-'));
+verificar('Cary Lancaster, sin posición todavía en la hoja, se descarta en vez de colarse mal',
+    !filasReales.some((f) => f.startsWith('Cary')));
+verificar('solo tres de las cuatro líneas producen fila', filasReales.length === 3);
 
 // -- el módulo funciona igual cargado con require() que con <script> ------
 verificar('exporta las cuatro funciones esperadas',
