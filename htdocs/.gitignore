@@ -17,3 +17,4 @@ Thumbs.db
 /dashboard/data/temporadas.json
 /dashboard/data/temporada-*.json
 /dashboard/data/registro.json
+/supertecnicas/data/usuarios.json

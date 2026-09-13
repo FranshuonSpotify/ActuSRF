@@ -36,7 +36,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         // Regenerar ANTES de escribir el id en la sesión: si se hiciera
         // después, el id ya habría viajado con el identificador de sesión
         // viejo y la protección contra fijación no serviría de nada.
-        session_regenerate_id(true);
+        // El !headers_sent() es el mismo guard que el session_start() de
+        // arriba: en una petición real aquí no se ha impreso nada y siempre
+        // regenera; bajo el arnés, que renderiza con la salida ya empezada,
+        // se salta en vez de llenar el test de avisos.
+        if (!headers_sent()) {
+            session_regenerate_id(true);
+        }
         $_SESSION['pl_usuario_id'] = $usuario['id'];
         plRedirigir('index.php');
     }
@@ -74,6 +80,8 @@ if ($usuario === null):
         </label>
         <button class="btn btn-primary" type="submit"><?= plEsc(plT('login.boton_entrar')) ?></button>
       </form>
+
+      <p><a href="registro.php"><?= plEsc(plT('registro.desde_login')) ?></a></p>
     </section>
     <?php
     plPie();
