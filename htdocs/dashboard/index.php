@@ -23,6 +23,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         plCortar(403, plT('error.csrf'));
     }
 
+    // A esta misma pantalla llegan dos POST distintos: el login (sin sesión) y
+    // la generación del código de invitación (con sesión). Se distinguen por
+    // 'accion' y no por adivinar: un POST de invitación tratado como login
+    // respondería "correo o contraseña incorrectos" sin que nadie entienda por qué.
+    if (($_POST['accion'] ?? '') === 'invitar') {
+        $yo = plUsuarioActual();
+        if ($yo === null) {
+            plRedirigir('index.php');
+        }
+        // El equipo sale de la CUENTA, nunca del formulario: así nadie puede
+        // generar una invitación para un club que no es el suyo.
+        $miEquipo = (string) ($yo['equipoId'] ?? '');
+        if ($miEquipo !== '' && (plPresidentesPorEquipo()[$miEquipo] ?? 0) < PL_MAX_PRESIDENTES_POR_EQUIPO) {
+            plCrearInvitacion($miEquipo, (string) ($yo['id'] ?? ''), (string) ($yo['nombre'] ?? ''));
+        }
+        plRedirigir('index.php');
+    }
+
     $email = (string) ($_POST['email'] ?? '');
     $clave = (string) ($_POST['clave'] ?? '');
     $usuario = plBuscarUsuarioPorEmail($email);
@@ -123,6 +141,36 @@ plCabecera(plT('nav.dashboard'), 'dashboard', $fase);
     <p class="lede"><?= plEsc(plT('dash.presidente', ['nombre' => $usuario['nombre'] ?? ''])) ?></p>
   </div>
 </header>
+
+<?php if ($equipo !== null): ?>
+  <?php
+    // La invitación no depende de la temporada: un presidente recién registrado
+    // tiene que poder invitar a su copresidente antes de que se abra nada.
+    $presidentesEquipo = plPresidentesPorEquipo()[$equipoId] ?? 0;
+    $invitacion = plInvitacionDe($equipoId);
+  ?>
+  <section class="card dash-seccion">
+    <h2><?= plEsc(plT('invitacion.titulo')) ?></h2>
+    <?php if ($presidentesEquipo >= PL_MAX_PRESIDENTES_POR_EQUIPO): ?>
+      <p class="ayuda"><?= plEsc(plT('invitacion.completo', ['maximo' => PL_MAX_PRESIDENTES_POR_EQUIPO])) ?></p>
+    <?php else: ?>
+      <p class="ayuda"><?= plEsc(plT('invitacion.explicacion', ['equipo' => plNombreEquipo($equipo)])) ?></p>
+      <?php if ($invitacion !== null): ?>
+        <p class="cifra"><?= plEsc($invitacion['codigo'] ?? '') ?></p>
+        <p class="ayuda"><?= plEsc(plT('invitacion.aviso_regenerar')) ?></p>
+      <?php else: ?>
+        <p class="ayuda"><?= plEsc(plT('invitacion.sin_codigo')) ?></p>
+      <?php endif; ?>
+      <form method="post" action="index.php" class="dash-form-fila">
+        <input type="hidden" name="csrf" value="<?= plEsc(plTokenCsrf()) ?>">
+        <input type="hidden" name="accion" value="invitar">
+        <button class="btn btn-secondary" type="submit">
+          <?= plEsc(plT($invitacion !== null ? 'invitacion.regenerar' : 'invitacion.generar')) ?>
+        </button>
+      </form>
+    <?php endif; ?>
+  </section>
+<?php endif; ?>
 
 <?php if ($equipo === null): ?>
 

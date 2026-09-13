@@ -23,7 +23,7 @@ $error = '';
 // Lo tecleado, para devolverlo si el alta se rechaza. Las contraseñas NO se
 // devuelven nunca: reaparecer en el HTML es justo lo que no debe hacer una
 // contraseña, y volver a escribirla es barato.
-$borrador = ['nombre' => '', 'email' => '', 'equipo' => ''];
+$borrador = ['nombre' => '', 'email' => '', 'equipo' => '', 'codigo' => ''];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['accion'] ?? '') === 'registro') {
     if (!stCsrfValido()) {
@@ -35,6 +35,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['accion'] ?? '') === 'regis
         'nombre' => trim((string) ($_POST['nombre'] ?? '')),
         'email'  => trim((string) ($_POST['email'] ?? '')),
         'equipo' => (string) ($_POST['equipo'] ?? ''),
+        'codigo' => trim((string) ($_POST['codigo'] ?? '')),
     ];
 
     $r = stRegistrarUsuario(
@@ -42,7 +43,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['accion'] ?? '') === 'regis
         $borrador['email'],
         (string) ($_POST['clave'] ?? ''),
         (string) ($_POST['clave2'] ?? ''),
-        $borrador['equipo']
+        $borrador['equipo'],
+        $borrador['codigo']
     );
 
     if ($r['ok']) {
@@ -119,6 +121,13 @@ usort($equipos, function ($a, $b) {
         </select>
       </label>
       <p class="ayuda"><?= stEsc(stT('registro.aviso_equipo')) ?></p>
+
+      <?php // Siempre visible, sin JS que lo muestre según el equipo: quien
+            // llega a un club libre lo deja en blanco y el servidor decide. ?>
+      <label class="campo"><span><?= stEsc(stT('registro.campo_codigo')) ?></span>
+        <input class="inp inp-mono" type="text" name="codigo" value="<?= stEsc($borrador['codigo']) ?>" maxlength="12" autocomplete="off">
+      </label>
+      <p class="ayuda"><?= stEsc(stT('registro.aviso_codigo')) ?></p>
 
       <button class="btn btn-accent btn-lg btn-icon-txt" type="submit">
         <?= stEsc(stT('registro.boton')) ?>

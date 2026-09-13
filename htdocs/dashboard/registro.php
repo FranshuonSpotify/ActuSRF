@@ -26,7 +26,7 @@ $error = '';
 // Lo tecleado, para devolverlo si el alta se rechaza. Las contraseñas NO se
 // devuelven nunca: reaparecer en el HTML es justo lo que no debe hacer una
 // contraseña, y volver a escribirla es barato.
-$borrador = ['nombre' => '', 'email' => '', 'equipo' => ''];
+$borrador = ['nombre' => '', 'email' => '', 'equipo' => '', 'codigo' => ''];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!plCsrfValido()) {
@@ -37,6 +37,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'nombre' => trim((string) ($_POST['nombre'] ?? '')),
         'email'  => trim((string) ($_POST['email'] ?? '')),
         'equipo' => (string) ($_POST['equipo'] ?? ''),
+        'codigo' => trim((string) ($_POST['codigo'] ?? '')),
     ];
 
     $r = plRegistrarPresidente(
@@ -44,7 +45,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $borrador['email'],
         (string) ($_POST['clave'] ?? ''),
         (string) ($_POST['clave2'] ?? ''),
-        $borrador['equipo']
+        $borrador['equipo'],
+        $borrador['codigo']
     );
 
     if ($r['ok']) {
@@ -119,6 +121,15 @@ plCabecera(plT('registro.titulo'));
       </select>
     </label>
     <p class="aviso" role="note"><?= plEsc(plT('registro.aviso_equipo')) ?></p>
+
+    <?php // El campo se enseña siempre, sin JavaScript que lo muestre y lo
+          // esconda según el equipo elegido: quien llega a un club libre lo
+          // deja en blanco, y el servidor es quien decide si hacía falta. ?>
+    <label class="campo">
+      <span><?= plEsc(plT('registro.campo_codigo')) ?></span>
+      <input class="inp inp-mono" type="text" name="codigo" value="<?= plEsc($borrador['codigo']) ?>" maxlength="12" autocomplete="off">
+    </label>
+    <p class="aviso" role="note"><?= plEsc(plT('registro.aviso_codigo')) ?></p>
 
     <button class="btn btn-primary" type="submit"><?= plEsc(plT('registro.boton')) ?></button>
   </form>

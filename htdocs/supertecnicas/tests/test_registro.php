@@ -1,8 +1,8 @@
 <?php
 // supertecnicas/tests/test_registro.php
-// Self-check del auto-registro de supertecnicas: cada presidente se da de alta
-// él mismo con correo y contraseña y elige su equipo, en vez de recibir un
-// código y un PIN del admin.
+// Self-check del auto-registro de supertecnicas: el primero que llega a un
+// equipo lo bloquea, y la segunda plaza solo se abre con el código de
+// invitación que genera el presidente que ya está dentro.
 //   php supertecnicas/tests/test_registro.php
 //
 // Las rutas de datos se fijan ANTES de incluir lib.php, así que todo esto
@@ -14,6 +14,7 @@ mkdir($tmp, 0777, true);
 
 define('ST_DATA_JSON', $tmp . '/datos_oficiales.json');
 define('ST_USUARIOS_JSON', $tmp . '/usuarios.json');
+define('ST_INVITACIONES_JSON', $tmp . '/invitaciones.json');
 define('ST_CODIGOS_JSON', $tmp . '/codigos_equipos.json');
 define('ST_CONFIG_JSON', $tmp . '/config.json');
 
@@ -41,9 +42,24 @@ function usuarios() {
     return stCargarUsuarios()['usuarios'];
 }
 
-// -- alta válida -----------------------------------------------------------
+function buscar($email) {
+    foreach (usuarios() as $u) {
+        if ((string) ($u['email'] ?? '') === $email) return $u;
+    }
+    return null;
+}
+
+function enEquipo($eq) {
+    $n = 0;
+    foreach (usuarios() as $u) {
+        if ((string) ($u['equipoId'] ?? '') === $eq && !empty($u['activo'])) $n++;
+    }
+    return $n;
+}
+
+// -- el primero de un equipo libre entra sin nada --------------------------
 $r = stRegistrarUsuario('  Juan  ', '  JUAN@Ejemplo.ES ', 'clave12345', 'clave12345', 'eq_a');
-verificar('un alta válida se acepta', $r['ok'] === true && $r['id'] !== null);
+verificar('el primero de un equipo libre entra sin código', $r['ok'] === true && $r['id'] !== null);
 
 $u = usuarios();
 verificar('queda un usuario', count($u) === 1);
@@ -51,8 +67,7 @@ verificar('con el nombre recortado', $u[0]['nombre'] === 'Juan');
 verificar('el correo en minúsculas, para que no haya dos cuentas por la caja', $u[0]['email'] === 'juan@ejemplo.es');
 verificar('nace activo', !empty($u[0]['activo']));
 verificar('en el equipo que eligió', $u[0]['equipoId'] === 'eq_a');
-verificar('con la fecha de registro, que es lo que hace auditable el "elijo yo mi club"',
-    !empty($u[0]['registrado']));
+verificar('con la fecha de registro, que es lo que lo hace auditable', !empty($u[0]['registrado']));
 verificar('la contraseña se guarda hasheada, NUNCA en claro',
     strpos(json_encode($u), 'clave12345') === false && password_verify('clave12345', $u[0]['hash']));
 
@@ -67,7 +82,7 @@ verificar('sin sesión no devuelve nada', stUsuarioActual() === null);
 
 // -- correo repetido -------------------------------------------------------
 $r = stRegistrarUsuario('Otro', 'juan@ejemplo.es', 'otraclave1', 'otraclave1', 'eq_b');
-verificar('un correo ya registrado se rechaza', $r['ok'] === false && $r['error'] === 'registro.error_email_duplicado');
+verificar('un correo ya registrado se rechaza', $r['error'] === 'registro.error_email_duplicado');
 verificar('y no crea un segundo usuario', count(usuarios()) === 1);
 
 // -- validaciones ----------------------------------------------------------
@@ -92,27 +107,66 @@ $r = stRegistrarUsuario('A', 'inventado@x.es', 'clave12345', 'clave12345', 'eq_i
 verificar('y en un equipo que no existe, también', $r['error'] === 'registro.error_equipo');
 verificar('ninguna de las validaciones ha dado de alta a nadie', count(usuarios()) === 1);
 
-// -- cupo de copresidentes -------------------------------------------------
-$r = stRegistrarUsuario('Copre', 'copre@ejemplo.es', 'clave12345', 'clave12345', 'eq_a');
-verificar('un segundo presidente del mismo equipo entra: son copresidentes', $r['ok'] === true);
+// -- el primero BLOQUEA el equipo -----------------------------------------
+$r = stRegistrarUsuario('Colado', 'colado@ejemplo.es', 'clave12345', 'clave12345', 'eq_a');
+verificar('sin código, un equipo que ya tiene presidente no admite a nadie más',
+    $r['error'] === 'registro.error_codigo');
+verificar('y no crea la cuenta', count(usuarios()) === 1);
 
-$r = stRegistrarUsuario('Tercero', 'tercero@ejemplo.es', 'clave12345', 'clave12345', 'eq_a');
-verificar('el tercero del mismo equipo se rechaza', $r['error'] === 'registro.error_equipo_lleno');
-verificar('y dice cuál es el máximo', ($r['datos']['maximo'] ?? null) === ST_MAX_PRESIDENTES_POR_EQUIPO);
-verificar('el equipo se queda con dos', count(usuarios()) === 2);
+$r = stRegistrarUsuario('Colado', 'colado@ejemplo.es', 'clave12345', 'clave12345', 'eq_a', 'ABCDEF');
+verificar('con un código inventado, tampoco', $r['error'] === 'registro.error_codigo');
+verificar('y sigue sin crearla', count(usuarios()) === 1);
 
-// Una plaza liberada vuelve a estar disponible: el cupo cuenta ACTIVOS.
-$segundo = usuarios()[1];
-verificar('desactivar una cuenta funciona', stCambiarActivoUsuario($segundo['id'], false) === true);
+// El bloqueo es POR EQUIPO: otro club libre sigue admitiendo al primero.
+$r = stRegistrarUsuario('Otra', 'otra@ejemplo.es', 'clave12345', 'clave12345', 'eq_b');
+verificar('un equipo todavía libre sí admite al primero, y sin código', $r['ok'] === true);
+verificar('ya son dos cuentas, una por equipo', count(usuarios()) === 2);
 
-$_SESSION = ['st_usuario_id' => $segundo['id']];
+// -- la invitación del presidente -----------------------------------------
+$juan = buscar('juan@ejemplo.es');
+$inv = stCrearInvitacion('eq_a', $juan['id'], $juan['nombre']);
+verificar('el presidente genera un código para su equipo',
+    $inv['ok'] === true && strlen((string) $inv['codigo']) === 6);
+verificar('y queda consultable', (stInvitacionDe('eq_a')['codigo'] ?? '') === $inv['codigo']);
+
+$r = stRegistrarUsuario('Copre', 'copre@ejemplo.es', 'clave12345', 'clave12345', 'eq_a', strtolower((string) $inv['codigo']));
+verificar('con el código correcto entra de copresidente, y da igual la caja', $r['ok'] === true);
+verificar('ahora eq_a tiene dos', enEquipo('eq_a') === 2);
+verificar('y el código se consume al usarse', stInvitacionDe('eq_a') === null);
+
+// -- con el equipo lleno ---------------------------------------------------
+$inv2 = stCrearInvitacion('eq_a', $juan['id'], $juan['nombre']);
+$r = stRegistrarUsuario('Tercero', 'tercero@ejemplo.es', 'clave12345', 'clave12345', 'eq_a', (string) $inv2['codigo']);
+verificar('el tercero se rechaza aunque traiga un código válido', $r['error'] === 'registro.error_equipo_lleno');
+verificar('y el código NO se gasta: el equipo estaba lleno, no era culpa de la invitación',
+    (stInvitacionDe('eq_a')['codigo'] ?? '') === $inv2['codigo']);
+
+// -- regenerar invalida el anterior ---------------------------------------
+$viejo = (string) $inv2['codigo'];
+$nuevo = (string) stCrearInvitacion('eq_a', $juan['id'], $juan['nombre'])['codigo'];
+verificar('generar otro código invalida el anterior', stConsumirInvitacion('eq_a', $viejo) === false);
+verificar('el nuevo sí vale', stConsumirInvitacion('eq_a', $nuevo) === true);
+verificar('y solo una vez', stConsumirInvitacion('eq_a', $nuevo) === false);
+verificar('un código de otro equipo no sirve',
+    stConsumirInvitacion('eq_b', (string) stCrearInvitacion('eq_a', $juan['id'], 'Juan')['codigo']) === false);
+
+// -- una plaza liberada sigue necesitando invitación ----------------------
+verificar('desactivar una cuenta funciona', stCambiarActivoUsuario(buscar('copre@ejemplo.es')['id'], false) === true);
+verificar('y libera su plaza', enEquipo('eq_a') === 1);
+
+$_SESSION = ['st_usuario_id' => buscar('copre@ejemplo.es')['id']];
 verificar('una cuenta desactivada deja de entrar en el siguiente clic', stUsuarioActual() === null);
 $_SESSION = [];
 
 $r = stRegistrarUsuario('Relevo', 'relevo@ejemplo.es', 'clave12345', 'clave12345', 'eq_a');
-verificar('si el admin desactiva a uno, su plaza vuelve a quedar libre', $r['ok'] === true);
+verificar('pero la plaza libre NO vuelve a ser de libre acceso: sigue haciendo falta invitación',
+    $r['error'] === 'registro.error_codigo');
 
-verificar('reactivar también funciona', stCambiarActivoUsuario($segundo['id'], true) === true);
+$inv3 = stCrearInvitacion('eq_a', $juan['id'], $juan['nombre']);
+$r = stRegistrarUsuario('Relevo', 'relevo@ejemplo.es', 'clave12345', 'clave12345', 'eq_a', (string) $inv3['codigo']);
+verificar('con una invitación nueva, el relevo entra', $r['ok'] === true);
+
+verificar('reactivar una cuenta también funciona', stCambiarActivoUsuario(buscar('copre@ejemplo.es')['id'], true) === true);
 verificar('desactivar una cuenta que no existe no dice que sí', stCambiarActivoUsuario('u_inventado', false) === false);
 
 // -- limpieza --------------------------------------------------------------

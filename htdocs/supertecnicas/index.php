@@ -7,6 +7,27 @@ stEstablecerIdioma(stResolverIdioma());
 
 $error = '';
 
+// Generar el código de invitación para el copresidente. Lleva CSRF porque es
+// una acción con la sesión ya iniciada; el login de abajo no puede llevarlo,
+// porque se envía justo antes de tener sesión.
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['accion'] ?? '') === 'invitar') {
+    if (!stCsrfValido()) {
+        http_response_code(403);
+        exit('Token CSRF inválido.');
+    }
+    $yo = stUsuarioActual();
+    if ($yo !== null) {
+        // El equipo sale de la CUENTA, nunca del formulario: así nadie genera
+        // una invitación para un club que no es el suyo.
+        $miEquipo = (string) ($yo['equipoId'] ?? '');
+        if ($miEquipo !== '' && (stPresidentesPorEquipo()[$miEquipo] ?? 0) < ST_MAX_PRESIDENTES_POR_EQUIPO) {
+            stCrearInvitacion($miEquipo, (string) ($yo['id'] ?? ''), (string) ($yo['nombre'] ?? ''));
+        }
+    }
+    header('Location: index.php');
+    exit;
+}
+
 // Login por cuenta propia (correo + contraseña), igual que dashboard/. El
 // código y el PIN por equipo ya no se usan: cada presidente se registra él
 // mismo en registro.php y el admin no reparte credenciales una a una.
@@ -123,6 +144,39 @@ function stIniciales($nombre) {
         </a>
       </div>
     </header>
+
+    <?php
+      // La invitación no depende de la ventana: un presidente recién
+      // registrado tiene que poder invitar a su copresidente aunque la ventana
+      // de supertécnicas esté cerrada.
+      $presidentesEquipo = stPresidentesPorEquipo()[$equipoId] ?? 0;
+      $invitacion = stInvitacionDe($equipoId);
+    ?>
+    <div class="st-panel">
+      <div class="st-panel-texto">
+        <b><?= stEsc(stT('invitacion.titulo')) ?></b>
+        <?php if ($presidentesEquipo >= ST_MAX_PRESIDENTES_POR_EQUIPO): ?>
+          <span class="ayuda"><?= stEsc(stT('invitacion.completo', ['maximo' => ST_MAX_PRESIDENTES_POR_EQUIPO])) ?></span>
+        <?php else: ?>
+          <span class="ayuda"><?= stEsc(stT('invitacion.explicacion', ['equipo' => $equipo['nombre'] ?? ''])) ?></span>
+          <?php if ($invitacion !== null): ?>
+            <span class="mono" style="font-size:1.25rem;letter-spacing:.12em"><?= stEsc($invitacion['codigo'] ?? '') ?></span>
+            <span class="ayuda"><?= stEsc(stT('invitacion.aviso_regenerar')) ?></span>
+          <?php else: ?>
+            <span class="ayuda"><?= stEsc(stT('invitacion.sin_codigo')) ?></span>
+          <?php endif; ?>
+        <?php endif; ?>
+      </div>
+      <?php if ($presidentesEquipo < ST_MAX_PRESIDENTES_POR_EQUIPO): ?>
+        <form method="post" action="index.php">
+          <input type="hidden" name="csrf" value="<?= stEsc(stTokenCsrf()) ?>">
+          <input type="hidden" name="accion" value="invitar">
+          <button class="btn btn-secondary btn-icon-txt" type="submit">
+            <?= stEsc(stT($invitacion !== null ? 'invitacion.regenerar' : 'invitacion.generar')) ?>
+          </button>
+        </form>
+      <?php endif; ?>
+    </div>
 
     <?php if ($guardado): ?>
       <div class="st-banda st-banda-ok">
