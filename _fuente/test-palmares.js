@@ -60,8 +60,8 @@ const ok = (m) => { n++; console.log('  ok  ' + m); };
 
   const w = dom.window;
 
-  assert.strictEqual((w.bd.historial_temporadas || []).length, 2, 'se esperan 2 temporadas archivadas en datos_oficiales.json; si esto cambió, actualiza los valores esperados de este test');
-  ok('2 temporadas archivadas cargadas');
+  assert.strictEqual((w.bd.historial_temporadas || []).length, 3, 'se esperan 3 temporadas archivadas en datos_oficiales.json; si esto cambió, actualiza los valores esperados de este test');
+  ok('3 temporadas archivadas cargadas');
 
   /* Zanark Domain (id eq_1777322423802): "DarkRepulser" (Temporada 1, ganó el
      Ascenso) y "D4rkRepulser" (Temporada 2, ganó Superliga y Copa) resultaron

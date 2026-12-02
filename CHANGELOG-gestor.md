@@ -1,5 +1,18 @@
 # Changelog del gestor
 
+## 2026-09-28 — Fútbol Frontier: la preliminar es un único partido
+
+La preliminar pasa de 6 equipos (3 partidos) a **2 equipos (1 partido)**:
+con 21 clubes activos, 19 entran directos y el ganador ocupa la única plaza
+«Ganador preliminar 1»; siguen siendo 4 grupos de 5. El sorteo genera 48
+partidos (antes 50): preliminar en el índice 0, grupos 1-40, cuartos 41-44,
+semis 45-46 y final 47. El número vive en `PRELIM_FF` de `gestor/js/core.js`
+(con 6 volvería el formato anterior) y lo leen Sorteos y el reparto de grupos
+de Copa. `formatoDefecto()` pasa a `equipos:21, preliminar:2`; los archivos
+que ya traen `config.formatos.COPA` no se tocan. La web pública no necesitaba
+cambios de lógica (resuelve cualquier número de plazas); solo se actualizó el
+texto de la FAQ en los 10 idiomas (`_fuente/app.js`, `_fuente/faq-dict.js`).
+
 ## 2026-09-16 — Penalización de puntos y desempate por partidos jugados
 
 **Penalización.** Campo nuevo opcional `equipos[].penalizacion` (entero ≥ 0,
@@ -572,3 +585,23 @@ no enseñaba ningún club. Si el historial no incluye el club actual, la ficha
 añade una etapa abierta en él, con el mismo cálculo que las demás: Jude Gordon
 (Brain) sale como "Temporada 4 · 1 temporada · Ascenso Frontier". El JSON no
 se toca.
+
+## Temporada 5: 13 clubes, dos conferencias
+
+- **T4 cerrada** en `historial_temporadas` con campeones apuntados a mano:
+  Superliga y Fútbol Frontier, Instituto Stormridge (2-1 a Zanark Domain);
+  Torneo Frontier, Alpino (Colegio Poderosa Fe 1-2). El campeón de Ascenso
+  queda "por puntos" (Academia Alia). Copia previa: `_respaldo_datos_T4_antes_de_cerrar.json`.
+  Temporada 5, jornada 1, calendario vacío, `config.formatos` con el nuevo formato.
+- **Modelo:** una sola división `SUPERLIGA` con `equipo.conferencia` = `A`|`B`.
+  Play-off en `partidos_liga` (con `fase`), Torneo en `partidos_torneo`,
+  Conference Frontier en `partidos_conference` (clave nueva, opcional).
+- **core.js:** bombos (`repartirConferencias`, `repartirGruposFF`), calendarios por
+  conferencia (12 y 10 partidos), `generarPlayoffT5`, `generarTorneoT5`,
+  `generarConferenceT5`, `generarFutbolFrontierT5` (4-3-3-3). Test: `node gestor/test-t5.js`.
+- **Gestor:** campo Conferencia en el club, pestaña Conference, bloque «Temporada 5»
+  en Sorteos (elegir 13 → bombos → calendarios → Europa → grupos de Copa).
+- **Web:** pestañas Conferencia A/B, sección Conference Frontier, Resultados y
+  Goleadores sin Ascenso; `cron/render.php` al día. `app.js` se toca por necesidad.
+- **Logos:** nuevos SF/AF/FF/TF en `assets/`. Conference Frontier sin logo (morado provisional).
+- Pendiente: lista de los 13 clubes y su reparto; archivar los sobrantes.

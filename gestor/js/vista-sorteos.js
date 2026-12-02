@@ -17,6 +17,7 @@ var esc = C.esc;
 var cal = {div:'SUPERLIGA', vueltas:2, desde:1, semilla:semillaNueva(), previa:null};
 var ff = {sel:null, semilla:semillaNueva(), previa:null};   // sel: {nombre:true} de la preliminar
 var tf = {semilla:semillaNueva(), previa:null};
+var t5 = {sel:{}, conf:null, grupos:null};
 
 function d(){ return SFG.d(); }
 function semillaNueva(){ return Math.floor(Math.random()*1e9)+1; }
@@ -32,13 +33,69 @@ function pintar(el){
   el.innerHTML =
     U.cabecera('Sorteos y generadores', 'Nada se escribe en el archivo hasta que pulses Aplicar.')+
     bloqueCalendario()+
-    '<div class="g-hueco"></div>'+bloqueFF()+
-    '<div class="g-hueco"></div>'+bloqueTorneo()+
-    '<div class="g-hueco"></div>'+bloquePlayoff('SUPERLIGA')+
-    '<div class="g-hueco"></div>'+bloquePlayoff('ASCENSO')+
+    '<div class="g-hueco"></div>'+bloqueT5()+
     '<div class="g-hueco"></div><div class="rejilla" style="--min:320px;align-items:start">'+
       bloqueJornada()+bloqueDerbis()+
     '</div>';
+}
+
+
+/* --- Temporada 5: conferencias, Europa y Fútbol Frontier de 13 --------- */
+/* Orden de fuerza para los bombos: la última temporada archivada (Superliga
+   por puntos, luego Ascenso). Los clubes que no estaban van al final. */
+function ordenNivel(nombres){
+  var ts = d().historial_temporadas||[], ult = ts[ts.length-1], rango = {};
+  if(ult) (ult.equipos||[]).slice().sort(function(a,b){
+    return (a.division==='SUPERLIGA'?0:1)-(b.division==='SUPERLIGA'?0:1) || (b.pts||0)-(a.pts||0) || ((b.gf-b.gc)||0)-((a.gf-a.gc)||0);
+  }).forEach(function(e,i){ rango[e.nombre]=i; });
+  return nombres.slice().sort(function(a,b){ return (rango[a]==null?999:rango[a])-(rango[b]==null?999:rango[b]); });
+}
+function elegidos(){ return ordenNivel(Object.keys(t5.sel).filter(function(n){ return t5.sel[n]; })); }
+function listaCaja(titulo, lista){
+  return '<div class="tabla-caja"><div class="problema" style="color:var(--ink-3)">'+titulo+' · '+lista.length+'</div>'+
+    lista.map(function(n,i){
+      return '<div class="problema"><span class="mono" style="color:var(--ink-4);min-width:14px">'+(i+1)+'</span>'+esc(n)+'</div>';
+    }).join('')+'</div>';
+}
+function confActual(){
+  var o = {};
+  C.CONFERENCIAS.forEach(function(c){ o[c] = C.clasificacionConf(c).map(function(e){ return e.nombre; }); });
+  return o;
+}
+function bloqueT5(){
+  var el = elegidos(), cf = confActual(), ok13 = el.length===13;
+  var ya = cf.A.length+cf.B.length;
+  return '<div class="card" style="padding:var(--g5)">'+
+    '<h3 style="font-size:.9375rem;margin-bottom:.35rem">Temporada 5 · 13 clubes, dos conferencias</h3>'+
+    '<p class="ayuda" style="margin-bottom:var(--g4)">Conferencia A (7) y B (6) a ida y vuelta. 1.º–2.º → Play-off, 3.º–4.º → Torneo Frontier, '+
+      '5.º–7.º → Conference Frontier. Fútbol Frontier: 4 grupos (4-3-3-3). Los bombos siguen la clasificación de la última temporada archivada.</p>'+
+    etiqueta('1 · CLUBES PARTICIPANTES · '+el.length+' DE 13')+
+    '<div class="rejilla" style="--min:190px;margin-bottom:var(--g4)">'+
+      ordenNivel(activos()).map(function(n){
+        return '<label class="sw"><input type="checkbox"'+(t5.sel[n]?' checked':'')+
+          ' data-c="sorteos:t5Eq" data-n="'+esc(n)+'"><span class="pista"></span> '+esc(n)+'</label>';
+      }).join('')+'</div>'+
+    '<div style="display:flex;gap:.4rem;flex-wrap:wrap;margin-bottom:var(--g3)">'+
+      '<button class="btn btn-secondary btn-sm" data-a="sorteos:t5Sortear"'+(ok13?'':' disabled')+'><i class="ph ph-shuffle"></i> '+(t5.conf?'Repetir bombos':'Sortear conferencias')+'</button>'+
+      (t5.conf ? '<button class="btn btn-primary btn-sm" data-a="sorteos:t5AplicarConf">Aplicar conferencias</button>' : '')+
+    '</div>'+
+    (t5.conf ? '<div class="rejilla" style="--min:220px;margin-bottom:var(--g4)">'+listaCaja('Conferencia A', t5.conf.A)+listaCaja('Conferencia B', t5.conf.B)+'</div>'
+             : (ya ? '<p class="ayuda" style="margin-bottom:var(--g4)">Ahora mismo: A '+cf.A.length+' · B '+cf.B.length+' clubes.</p>' : ''))+
+    etiqueta('2 · CALENDARIOS Y EUROPA')+
+    '<div style="display:flex;gap:.4rem;flex-wrap:wrap;margin-bottom:var(--g4)">'+
+      '<button class="btn btn-secondary btn-sm" data-a="sorteos:t5Calendario"'+(cf.A.length===7&&cf.B.length===6?'':' disabled')+'>Generar calendarios (12 y 10 partidos)</button>'+
+      '<button class="btn btn-secondary btn-sm" data-a="sorteos:t5Europa"'+(ya===13?'':' disabled')+'>Generar Play-off, Torneo y Conference</button>'+
+    '</div>'+
+    etiqueta('3 · FÚTBOL FRONTIER · GRUPOS 4-3-3-3')+
+    '<div style="display:flex;gap:.4rem;flex-wrap:wrap;margin-bottom:var(--g3)">'+
+      '<button class="btn btn-secondary btn-sm" data-a="sorteos:t5Grupos"'+(ok13?'':' disabled')+'><i class="ph ph-shuffle"></i> '+(t5.grupos?'Repetir sorteo':'Sortear grupos')+'</button>'+
+      (t5.grupos ? '<button class="btn btn-primary btn-sm" data-a="sorteos:t5AplicarGrupos">Aplicar grupos y cuadro</button>' : '')+
+    '</div>'+
+    (t5.grupos ? '<div class="rejilla rejilla-4">'+C.LETRAS_FF.map(function(g){ return listaCaja('Grupo '+g, t5.grupos[g]); }).join('')+'</div>' : '')+
+  '</div>';
+}
+function reemplazar(titulo, html, fn){
+  U.confirmar({titulo:titulo, html:html, ok:'Reemplazar', peligro:true}).then(function(si){ if(si) fn(); });
 }
 
 /* --- Calendario de liga ---------------------------------------------- */
@@ -99,7 +156,7 @@ function previaCalendario(existentes){
 }
 
 /* --- Fútbol Frontier ------------------------------------------------- */
-/* Los 6 de la preliminar son los peores de Segunda de la temporada ANTERIOR:
+/* Los 2 de la preliminar son los peores de Segunda de la temporada ANTERIOR:
    se proponen desde la última temporada archivada, contando sólo a los que
    siguen hoy en Ascenso, y se completa con la tabla actual si faltan (clubes
    nuevos). Es una propuesta: se marcan y desmarcan a mano. */
@@ -108,9 +165,9 @@ function propuestaPreliminar(){
   var hist = d().historial_temporadas || [], t = hist[hist.length-1];
   var antes = t ? C.orderStandings((t.equipos||[]).filter(function(e){ return e.division==='ASCENSO'; }))
     .map(function(e){ return e.nombre; }).filter(function(n){ return hoy.indexOf(n)>=0; }) : [];
-  var peores = antes.slice(-6);
+  var peores = antes.slice(-C.PRELIM_FF);
   C.clasificacion('ASCENSO').map(function(e){ return e.nombre; }).reverse().forEach(function(n){
-    if(peores.length<6 && peores.indexOf(n)<0) peores.push(n);
+    if(peores.length<C.PRELIM_FF && peores.indexOf(n)<0) peores.push(n);
   });
   var sel = {};
   peores.forEach(function(n){ sel[n] = true; });
@@ -128,20 +185,20 @@ function bloqueFF(){
   var directos = activos().filter(function(n){ return prelim.indexOf(n)<0; });
   var gc = d().config.grupos_copa || {};
   var errores = C.erroresGruposFF(gc, prelim, directos);
-  if(prelim.length!==6) errores.unshift('Marca exactamente 6 equipos para la preliminar (hay '+prelim.length+').');
+  if(prelim.length!==C.PRELIM_FF) errores.unshift('Marca exactamente '+C.PRELIM_FF+' equipos para la preliminar (hay '+prelim.length+').');
   return '<div class="card" style="padding:var(--g5)">'+
     '<h3 style="font-size:.9375rem;margin-bottom:.35rem">Fútbol Frontier</h3>'+
-    '<p class="ayuda" style="margin-bottom:var(--g4)">El único sorteo del torneo es la preliminar entre los 6 peores de Segunda de la temporada anterior. '+
+    '<p class="ayuda" style="margin-bottom:var(--g4)">El único sorteo del torneo es la preliminar: un solo partido entre los 2 peores de Segunda de la temporada anterior. '+
       'Los grupos no se sortean: se leen del reparto hecho a mano en <a href="#copa">Copa</a>. '+
-      'Al aplicar se crean los 50 partidos, con cuartos, semifinales y final ya encadenados.</p>'+
-    etiqueta('PRELIMINAR · '+prelim.length+' DE 6')+
+      'Al aplicar se crean los 48 partidos, con cuartos, semifinales y final ya encadenados.</p>'+
+    etiqueta('PRELIMINAR · '+prelim.length+' DE '+C.PRELIM_FF)+
     '<div class="rejilla" style="--min:190px;margin-bottom:var(--g4)">'+
       asc.map(function(n){
         return '<label class="sw"><input type="checkbox"'+(ff.sel[n]?' checked':'')+
           ' data-c="sorteos:ffEq" data-n="'+esc(n)+'"><span class="pista"></span> '+esc(n)+'</label>';
       }).join('')+
     '</div>'+
-    etiqueta('GRUPOS · '+directos.length+' DIRECTOS + 3 PLAZAS DE LA PRELIMINAR')+
+    etiqueta('GRUPOS · '+directos.length+' DIRECTOS + '+C.PRELIM_FF/2+' PLAZA DE LA PRELIMINAR')+
     '<div class="rejilla rejilla-4" style="margin-bottom:var(--g4)">'+
       C.LETRAS_FF.map(function(g){
         return '<div class="tabla-caja"><div class="problema" style="color:var(--ink-3)">Grupo '+g+'</div>'+
@@ -393,6 +450,53 @@ var A = {
       html:'Se borran los <b>'+previos+' partidos</b> actuales y sus resultados.',
       ok:'Reemplazar', peligro:true
     }).then(function(si){ if(si) seguir(); });
+  },
+
+  t5Eq: function(el){ t5.sel[el.dataset.n] = el.checked; t5.conf = null; t5.grupos = null; U.refrescar(); },
+  t5Sortear: function(){ t5.conf = C.repartirConferencias(elegidos(), semillaNueva()); U.refrescar(); },
+  t5AplicarConf: function(){
+    var D = d(), fuera = [];
+    D.equipos.forEach(function(e){
+      if(e.archivado) return;
+      var c = C.CONFERENCIAS.filter(function(k){ return t5.conf[k].indexOf(e.nombre)>=0; })[0];
+      if(c){ e.division = 'SUPERLIGA'; e.conferencia = c; }
+      else { delete e.conferencia; fuera.push(e.nombre); }
+    });
+    t5.conf = null; U.cambio();
+    U.aviso('Conferencias aplicadas.'+(fuera.length ? ' Quedan '+fuera.length+' clubes activos sin conferencia: archívalos en Equipos.' : ''), 'ok', 9000);
+  },
+  t5Calendario: function(){
+    var D = d(), cf = confActual(), previos = D.partidos_liga.length;
+    var seguir = function(){
+      var sem = semillaNueva();
+      D.partidos_liga = C.generarCalendarioConferencia(cf.A,{semilla:sem}).concat(C.generarCalendarioConferencia(cf.B,{semilla:sem+1}));
+      U.cambio(); U.aviso('Calendarios generados: '+D.partidos_liga.length+' partidos.', 'ok');
+    };
+    previos ? reemplazar('Reemplazar la liga','Se borran los <b>'+previos+' partidos</b> de liga actuales.', seguir) : seguir();
+  },
+  t5Europa: function(){
+    var D = d(), cf = confActual();
+    var reg = D.partidos_liga.filter(C.esRegular);
+    var j = reg.reduce(function(m,p){ return Math.max(m, parseInt(p.jornada)||0); }, 0)+1;
+    var eu = C.clasificadosEuropa(cf.A, cf.B);
+    var seguir = function(){
+      D.partidos_liga = reg.concat(C.generarPlayoffT5(cf.A, cf.B, j, reg.length));
+      D.partidos_torneo = C.generarTorneoT5(cf.A, cf.B, j);
+      D.partidos_conference = C.generarConferenceT5(eu.conference.map(function(n){ return C.equipo(n); }), j);
+      U.cambio(); U.aviso('Play-off, Torneo y Conference generados desde la jornada '+j+'.', 'ok', 8000);
+    };
+    var previos = D.partidos_torneo.length + D.partidos_conference.length + (D.partidos_liga.length-reg.length);
+    previos ? reemplazar('Reemplazar la fase europea','Se borran los <b>'+previos+' partidos</b> de eliminatoria actuales.', seguir) : seguir();
+  },
+  t5Grupos: function(){ t5.grupos = C.repartirGruposFF(elegidos(), semillaNueva()); U.refrescar(); },
+  t5AplicarGrupos: function(){
+    var D = d(), r = C.generarFutbolFrontierT5(t5.grupos);
+    if(r.avisos.length) return U.aviso(r.avisos[0], 'ojo');
+    var seguir = function(){
+      D.config.grupos_copa = t5.grupos; D.partidos_copa = r.partidos; t5.grupos = null;
+      U.cambio(); U.aviso('Fútbol Frontier generado: '+r.partidos.length+' partidos.', 'ok', 7000);
+    };
+    D.partidos_copa.length ? reemplazar('Reemplazar Fútbol Frontier','Se borran los <b>'+D.partidos_copa.length+' partidos</b> actuales.', seguir) : seguir();
   },
 
   tfDescartar: function(){ tf.previa = null; U.refrescar(); },

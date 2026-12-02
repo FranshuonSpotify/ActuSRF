@@ -254,6 +254,8 @@ function fichaDatos(e){
         'Si se deja vacía, se usa la española; y si tampoco hay, se deduce del nombre en inglés.')+
       U.campo('División', '<select class="inp" data-c="equipos:campo" data-k="division">'+
         C.DIVISIONES.map(function(x){ return '<option'+(e.division===x?' selected':'')+'>'+x+'</option>'; }).join('')+'</select>')+
+      U.campo('Conferencia', '<select class="inp" data-c="equipos:campo" data-k="conferencia">'+
+        ['','A','B'].map(function(x){ return '<option value="'+x+'"'+((e.conferencia||'')===x?' selected':'')+'>'+(x||'—')+'</option>'; }).join('')+'</select>')+
       U.campo('Formación', '<select class="inp" data-c="equipos:campo" data-k="formacion">'+
         ['','3-5-2','4-3-3','5-3-2','4-4-2','4-2-3-1'].map(function(x){
           return '<option value="'+x+'"'+(e.formacion===x?' selected':'')+'>'+(x||'—')+'</option>'; }).join('')+'</select>')+
@@ -645,6 +647,70 @@ function repintarModal(){
   document.getElementById('ov-cuerpo').innerHTML = formJugador(e.jugadores[jugadorAbierto]);
 }
 
+function crearJugadorVacio(nombre){
+  var e = club();
+  if(!e.jugadores) e.jugadores = [];
+  e.jugadores.push({nombre:nombre||'', dorsal:'', posicion:'MED', titular:false,
+    goles:0, foto:'', afinidad:'Neutro'});
+  jugadorAbierto = e.jugadores.length-1;
+  editarJugador(jugadorAbierto);
+}
+
+/* --------------------------------------------------------------------------
+   AÑADIR JUGADOR: crear de cero o fichar a uno que ya existe en otro club /
+   entre los agentes libres. Buscar y traspasar desde el mismo modal evita
+   crear sin querer un jugador duplicado que ya estaba en la liga.
+   -------------------------------------------------------------------------- */
+var fichaQ = '';
+function abrirFichar(){
+  fichaQ = '';
+  U.modal({
+    titulo: 'Añadir jugador a «'+club().nombre+'»',
+    ancho: true,
+    cuerpo: pintarFichar(),
+    pie: [{txt:'Cerrar', cls:'btn-secondary', fn:function(){ U.cerrarModal(); }}]
+  });
+}
+function repintarFichar(){
+  document.getElementById('ov-cuerpo').innerHTML = pintarFichar();
+}
+function candidatosFicha(q){
+  if(!q) return [];
+  var n = C.norm(q), e = club(), res = [];
+  d().equipos.forEach(function(x){
+    if(x.id===e.id) return;
+    (x.jugadores||[]).forEach(function(j){ if(C.norm(j.nombre).indexOf(n)>=0) res.push({j:j, e:x}); });
+  });
+  (d().agentes_libres||[]).forEach(function(j){
+    if(C.norm(j.nombre).indexOf(n)>=0) res.push({j:j, e:null});
+  });
+  return res;
+}
+function pintarFichar(){
+  var res = candidatosFicha(fichaQ);
+  return '<div class="g-filtros">'+
+      '<input class="inp" type="search" placeholder="Busca el nombre del jugador…" value="'+esc(fichaQ)+'" data-c="equipos:fichaBuscar" autofocus>'+
+    '</div>'+
+    (fichaQ ? (res.length
+      ? '<div class="card" style="padding:var(--g3);margin:var(--g3) 0">'+
+        res.slice(0,15).map(function(r){
+          return '<div style="display:flex;align-items:center;gap:.5rem;padding:.3rem 0">'+
+            '<span class="chip chip-'+String(r.j.posicion||'').toLowerCase()+'">'+esc(r.j.posicion||'—')+'</span>'+
+            '<span class="nm">'+esc(r.j.nombre)+'</span>'+
+            '<span class="ayuda">'+(r.e ? esc(r.e.nombre)+(r.e.archivado?' (archivado)':'') : 'agente libre')+'</span>'+
+            '<button class="btn btn-primary btn-sm" style="margin-left:auto" data-a="equipos:fichaElegir" data-n="'+esc(r.j.nombre)+'" data-origen="'+esc(r.e?r.e.id:'')+'">Fichar</button>'+
+          '</div>';
+        }).join('')+
+        (res.length>15 ? '<p class="ayuda">Y '+(res.length-15)+' más. Afina la búsqueda.</p>' : '')+
+        '</div>'
+      : '<p class="ayuda" style="margin:var(--g3) 0">Nadie coincide con «'+esc(fichaQ)+'». ¿Es nuevo en la liga?</p>')
+      : '<p class="ayuda" style="margin:var(--g3) 0">Busca por si ya juega en otro club o está libre. Si no aparece, créalo de cero.</p>')+
+    '<div class="g-hueco"></div>'+
+    '<button class="btn btn-secondary" data-a="equipos:fichaCrear">'+
+      '<i class="ph-bold ph-plus"></i> Crear jugador nuevo'+(fichaQ ? ' «'+esc(fichaQ)+'»' : '')+
+    '</button>';
+}
+
 var A = {
   /* --- lista --- */
   filtroQ:    function(el){ f.q = el.value; U.refrescar(); },
@@ -671,8 +737,12 @@ var A = {
   archivar: function(){
     var e = club();
     e.archivado = !e.archivado;
+    /* Cerrar la etapa de sus jugadores AQUÍ, con la temporada real de hoy,
+       es lo que evita que un club muerto siga "jugando" para efectos del
+       historial en cada cierre de temporada posterior. */
+    if(e.archivado) C.archivarEquipo(SFG.d(), e);
     U.cambio();
-    U.aviso(e.archivado ? 'Archivado: deja de aparecer en la clasificación, pero sus partidos siguen contando.' : 'Desarchivado.', 'ok', 6000);
+    U.aviso(e.archivado ? 'Archivado: deja de aparecer en la clasificación, sus jugadores cierran etapa hoy, y sus partidos siguen contando.' : 'Desarchivado.', 'ok', 6000);
   },
 
   borrar: function(){
@@ -743,14 +813,7 @@ var A = {
   },
 
   /* --- plantilla --- */
-  nuevoJugador: function(){
-    var e = club();
-    if(!e.jugadores) e.jugadores = [];
-    e.jugadores.push({nombre:'', dorsal:'', posicion:'MED', titular:false,
-      goles:0, foto:'', afinidad:'Neutro'});
-    jugadorAbierto = e.jugadores.length-1;
-    editarJugador(jugadorAbierto);
-  },
+  nuevoJugador: function(){ abrirFichar(); },
   editarJugador: function(el){
     jugadorAbierto = Number(el.dataset.i);
     editarJugador(jugadorAbierto);
@@ -902,6 +965,40 @@ var A = {
   jStDel: function(el){
     club().jugadores[jugadorAbierto].supertecnicas.splice(Number(el.dataset.i),1);
     SFG.io.marcarSucio(); repintarModal();
+  },
+
+  /* --- añadir jugador: fichar o crear --- */
+  fichaBuscar: function(el){ fichaQ = el.value; repintarFichar(); },
+  fichaCrear: function(){ U.cerrarModal(); crearJugadorVacio(fichaQ); },
+  fichaElegir: function(el){
+    var nombre = el.dataset.n, origenId = el.dataset.origen;
+    var origen = origenId ? C.equipoPorId(origenId) : null;
+    var jugador = origen ? (origen.jugadores||[]).find(function(x){ return x.nombre===nombre; })
+                          : (d().agentes_libres||[]).find(function(x){ return x.nombre===nombre; });
+    var destino = club();
+    if(!jugador) return;
+    U.cerrarModal();
+    var etiqueta = 'Temporada '+(d().config.temporada||'?');
+    var golesTemp = jugador.goles||0;
+    U.confirmar({
+      titulo: 'Fichaje de '+nombre,
+      html: '<b>'+esc(nombre)+'</b> pasa de <b>'+esc(origen?origen.nombre:'agente libre')+'</b> a <b>'+esc(destino.nombre)+'</b>.<br><br>'+
+        'Se registrará en su historial:'+
+        '<ul style="margin:.5rem 0 .5rem 1.1rem;line-height:1.8">'+
+          (origen ? '<li>Cierre de su etapa en '+esc(origen.nombre)+', fin en «'+esc(etiqueta)+'».</li>' : '')+
+          '<li>Etapa nueva en '+esc(destino.nombre)+', abierta desde «'+esc(etiqueta)+'».</li>'+
+        '</ul>'+
+        (golesTemp && origen
+          ? 'Sus <b>'+golesTemp+' goles</b> de esta temporada se quedan apuntados en '+esc(origen.nombre)+' y su ficha empieza de cero. La cifra de carrera no cambia.<br><br>'
+          : '')+
+        'Llega al banquillo: repásale la posición y el dorsal en la ficha del club.',
+      ok: 'Fichar'
+    }).then(function(si){
+      if(!si) return U.refrescar();
+      C.traspasar(d(), jugador, origen, destino);
+      U.cambio();
+      U.aviso(nombre+' → '+destino.nombre+'.', 'ok');
+    });
   }
 };
 

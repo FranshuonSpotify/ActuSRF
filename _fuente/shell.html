@@ -67,8 +67,13 @@
    y está cerrado a ediciones. */
 :root{ --c-torneo:#22C57F; }
 .badge-torneo{ background:rgba(34,197,127,.13); color:#5EE0A5; }
+/* Temporada 5: Conference Frontier. */
+.badge-conference{ background:rgba(160,107,255,.14); color:#C3A2FF; }
+.honour-tile[data-cls="badge-conference"] .honour-tile-noimg{ background:linear-gradient(155deg,rgba(160,107,255,.16),var(--surface-2) 62%); }
 /* Play-off de ascenso: el mismo azul del ascenso directo, más claro. */
 .z-pa{ background:#9DBDFF !important; }
+/* Temporada 5: zonas de la tabla con el color de su competición. */
+.z-tf{ background:#22C57F !important; } .z-cf{ background:#A06BFF !important; }
 .honour-tile[data-cls="badge-torneo"] .honour-tile-noimg{ background:linear-gradient(155deg,rgba(34,197,127,.16),var(--surface-2) 62%); }
 /* Móviles estrechos (por debajo de ~370px): la rejilla de partidos exigía
    330px mínimos por tarjeta y el pie dos columnas que no encogen por debajo de
@@ -736,7 +741,7 @@
   <div class="wrap wrap-wide">
     <div class="sec-head rv">
       <span class="eyebrow"><span id="hist-edad" data-no-tr>8 meses de recorrido</span></span>
-      <h2 class="h1 nowrap" data-i18n="historia.title">Cuatro temporadas construyendo liga</h2>
+      <h2 class="h1 nowrap" data-i18n="historia.title">Cinco temporadas construyendo liga</h2>
       <p class="lede" data-i18n="historia.lede">Cada temporada ha añadido una pieza que la anterior no tenía: primero el formato, después las competiciones, ahora la continuidad. Esta es la evolución real, sin adornos.</p>
       <button type="button" class="btn btn-secondary" id="btn-presidentes" style="margin-top:1.25rem">
         <i class="ph-bold ph-medal"></i> <span data-i18n="hist.presidentes.btn">Salón de presidentes</span>
@@ -801,10 +806,10 @@
         </li>
 
         <li class="tl-item rv">
-          <span class="tl-node tl-node-live">T.4</span>
-          <article class="card spotlight tl-card">
+          <span class="tl-node">T.4</span>
+          <article class="card spotlight tl-card" data-champs="2" data-champs-label="Temporada 4" role="button" tabindex="0">
             <div class="tl-head">
-              <span class="badge badge-gold" data-i18n="historia.t4.tag">En juego</span>
+              <span class="badge badge-torneo">Temporada 4</span>
               <span class="tl-year" data-i18n="historia.t4.tag2">La que ya se sostiene sola</span>
             </div>
             <h3 data-i18n="historia.t4.title">La prueba de que el proyecto ya no depende de nadie en concreto</h3>
@@ -812,6 +817,24 @@
             <div class="tl-facts">
               <span class="tl-fact"><i class="ph ph-arrow-u-right-down"></i><b data-i18n="historia.t4.f1">Continuidad total</b></span>
               <span class="tl-fact"><i class="ph ph-stack"></i><b>4</b> <span data-i18n="historia.t4.f2">competiciones</span></span>
+              <span class="tl-fact"><i class="ph ph-trophy"></i><b data-no-tr>Instituto Stormridge</b></span>
+            </div>
+            <span class="tl-open"><i class="ph-bold ph-trophy"></i><span data-i18n="historia.t2.ver">Ver campeones</span><i class="ph-bold ph-arrow-right"></i></span>
+          </article>
+        </li>
+
+        <li class="tl-item rv">
+          <span class="tl-node tl-node-live">T.5</span>
+          <article class="card spotlight tl-card">
+            <div class="tl-head">
+              <span class="badge badge-conference">Temporada 5</span>
+              <span class="tl-year" data-i18n="historia.t5.tag2">Menos clubes, la misma comunidad</span>
+            </div>
+            <h3 data-i18n="historia.t5.title">Una sola división para una comunidad fiel</h3>
+            <p data-i18n="historia.t5">Con menos gente y el juego a la baja, la liga se reduce a una única división de 13 clubes. Hay dos conferencias, tres competiciones al final de la liga y una copa para todos: cada manager juega a su nivel y nadie se queda fuera.</p>
+            <div class="tl-facts">
+              <span class="tl-fact"><i class="ph ph-users-three"></i><b data-i18n="historia.t5.f1">Una sola división</b></span>
+              <span class="tl-fact"><i class="ph ph-stack"></i><b>5</b> <span data-i18n="historia.t4.f2">competiciones</span></span>
               <span class="tl-fact"><i class="ph ph-play"></i><span data-i18n="historia.t4.f3">En juego</span></span>
             </div>
           </article>
@@ -843,6 +866,7 @@
       <a href="#resultados" data-i18n="nav.resultados">Resultados</a>
       <a href="#copa" data-i18n="nav.copa">Copa</a>
       <a href="#torneo" data-i18n="nav.torneo">Torneo</a>
+      <a href="#conference" data-i18n="nav.conference">Conference</a>
       <a href="#equipos" data-i18n="nav.equipos">Equipos</a>
       <a href="#goleadores" data-i18n="nav.goleadores">Goleadores</a>
     </div>
@@ -851,10 +875,10 @@
   <div class="block" id="clasificacion">
     <div class="wrap wrap-wide">
       <div class="block-head rv">
-        <div><span class="eyebrow" data-i18n="sec.clas.kicker">Liga regular</span><h2 class="h2 nowrap" style="margin-top:.875rem" data-i18n="sec.clas">Clasificación</h2></div>
+        <div><span class="eyebrow" data-i18n="sec.clas.kicker">Superliga Frontier</span><h2 class="h2 nowrap" style="margin-top:.875rem" data-i18n="sec.clas">Clasificación</h2></div>
         <div class="seg" id="seg-clas" data-no-tr>
-          <button class="on" data-div="SUPERLIGA" data-i18n="comp.superliga">Superliga Frontier</button>
-          <button data-div="ASCENSO" data-i18n="comp.ascenso">Ascenso Frontier</button>
+          <button class="on" data-div="CONF_A" data-i18n="comp.confA">Conferencia A</button>
+          <button data-div="CONF_B" data-i18n="comp.confB">Conferencia B</button>
         </div>
       </div>
       <div class="tbl-wrap rv"><div class="tbl-scroll"><table class="tbl">
@@ -883,9 +907,9 @@
         <div style="display:flex;gap:1rem;align-items:center;flex-wrap:wrap;min-width:0;max-width:100%">
           <div class="seg" id="seg-res" data-no-tr>
             <button class="on" data-comp="liga" data-i18n="comp.superliga">Superliga Frontier</button>
-            <button data-comp="ascenso" data-i18n="comp.ascenso">Ascenso Frontier</button>
             <button data-comp="copa" data-i18n="sec.copa">Fútbol Frontier</button>
           <button data-comp="torneo" data-i18n="sec.torneo">Torneo Frontier</button>
+          <button data-comp="conference" data-i18n="sec.conference">Conference Frontier</button>
           </div>
           <div class="jnav" id="jnav">
             <button class="btn btn-icon" id="j-prev" aria-label="Anterior"><i class="ph ph-caret-left"></i></button>
@@ -917,13 +941,22 @@
     </div>
   </div>
 
+  <div class="block" id="conference">
+    <div class="wrap wrap-wide">
+      <div class="block-head rv">
+        <div><span class="eyebrow" data-i18n="sec.conference.kicker">Para los puestos 5.º a 7.º</span><h2 class="h2 nowrap" style="margin-top:.875rem" data-i18n="sec.conference">Conference Frontier</h2></div>
+      </div>
+      <div class="bracket rv" id="bracket-conference"></div>
+    </div>
+  </div>
+
   <div class="block" id="equipos">
     <div class="wrap wrap-wide">
       <div class="block-head rv">
         <div><span class="eyebrow" data-i18n="sec.equipos.kicker">Los clubes</span><h2 class="h2 nowrap" style="margin-top:.875rem" data-i18n="sec.equipos">Equipos</h2></div>
         <div class="seg" id="seg-teams" data-no-tr>
-          <button class="on" data-div="SUPERLIGA" data-i18n="comp.superliga">Superliga Frontier</button>
-          <button data-div="ASCENSO" data-i18n="comp.ascenso">Ascenso Frontier</button>
+          <button class="on" data-div="CONF_A" data-i18n="comp.confA">Conferencia A</button>
+          <button data-div="CONF_B" data-i18n="comp.confB">Conferencia B</button>
         </div>
       </div>
       <div class="teams rv" id="teams"></div>
@@ -936,9 +969,9 @@
         <div><span class="eyebrow" data-i18n="sec.goleadores.kicker">El único número que importa</span><h2 class="h2 nowrap" style="margin-top:.875rem" data-i18n="sec.goleadores">Goleadores</h2></div>
         <div class="seg" id="seg-gol" data-no-tr>
           <button class="on" data-comp="liga" data-i18n="comp.superliga">Superliga Frontier</button>
-          <button data-comp="ascenso" data-i18n="comp.ascenso">Ascenso Frontier</button>
           <button data-comp="copa" data-i18n="sec.copa">Fútbol Frontier</button>
           <button data-comp="torneo" data-i18n="sec.torneo">Torneo Frontier</button>
+          <button data-comp="conference" data-i18n="sec.conference">Conference Frontier</button>
         </div>
       </div>
       <div class="scorers rv" id="scorers"></div>
@@ -967,7 +1000,7 @@
     <div class="sec-head rv">
       <span class="eyebrow" data-i18n="sec.leyendas.kicker">Salón de la fama</span>
       <h2 class="h1 nowrap" data-i18n="sec.leyendas">Leyendas de la comunidad</h2>
-      <p class="lede" data-i18n="leyendas.lede">Dos nombres que la liga no habría sido la misma sin ellos. Uno por récord, el otro por haber escrito una frase que ya nadie olvida.</p>
+      <p class="lede" data-i18n="leyendas.lede">Nombres sin los que la liga no habría sido la misma: por récord, por veteranía, por su historia o por una frase que ya nadie olvida.</p>
     </div>
     <div class="legends">
 
@@ -1000,9 +1033,52 @@
           <h3>Payo Aguao</h3>
           <blockquote class="legend-quote serif-it" data-no-tr>«Al Gonzalo ese le gano fácil»</blockquote>
           <p data-i18n="leyendas.payo.text">Dirigida a david.gonzzalezc, presidente del <span class="pn" data-club="Alpino">Alpino</span>, antes de un enfrentamiento directo. La frase se quedó, y ya forma parte del folclore de la liga.</p>
+          <p data-i18n="leyendas.payo.dep">En lo deportivo, llegó a liderar la fase regular de la Temporada 1 hasta su cancelación.</p>
           <dl class="legend-stats">
             <div><dt data-i18n="leyendas.payo.s2t">Estatus</dt><dd data-i18n="leyendas.payo.s2d">Cita oficial</dd></div>
           </dl>
+        </div>
+      </article>
+
+      <article class="legend-card rv rv-d2" style="--lc:#3E7BFF">
+        <div class="legend-portrait">
+          <img src="assets/davidgonzzalezc.webp" alt="david.gonzzalezc" loading="lazy" decoding="async">
+          <span class="legend-vignette" aria-hidden="true"></span>
+          <span class="legend-rank"><i class="ph-bold ph-crown"></i><span data-i18n="leyendas.d.rank">Pionero</span></span>
+        </div>
+        <div class="legend-body">
+          <span class="badge badge-gold" data-i18n="leyendas.payo.role">Presidente · Superliga</span>
+          <h3>david.gonzzalezc</h3>
+          <p data-i18n="leyendas.d.text">Primer campeón de la historia de la Superliga Frontier y finalista de la primera edición de la copa. Quinto miembro en incorporarse al proyecto, en febrero de la primera temporada: un fundador cuya trayectoria sigue marcando el listón de la competición.</p>
+          <dl class="legend-stats"><div><dt data-i18n="leyendas.liga">Liga</dt><dd data-i18n="leyendas.d.s1d">Campeón T1</dd></div><div><dt data-i18n="leyendas.copa">Copa</dt><dd data-i18n="leyendas.d.s2d">Finalista T1</dd></div><div><dt data-i18n="leyendas.d.s3t">Incorporación</dt><dd data-i18n="leyendas.d.s3d">Fundador n.º 5</dd></div></dl>
+        </div>
+      </article>
+
+      <article class="legend-card rv " style="--lc:#46B45F">
+        <div class="legend-portrait">
+          <img src="assets/totti_alcresise.webp" alt="Totti Alcresise" loading="lazy" decoding="async">
+          <span class="legend-vignette" aria-hidden="true"></span>
+          <span class="legend-rank"><i class="ph-bold ph-microphone-slash"></i><span data-i18n="leyendas.payo.rank">Folclore</span></span>
+        </div>
+        <div class="legend-body">
+          <span class="badge badge-gold" data-i18n="leyendas.payo.role">Presidente · Superliga</span>
+          <h3>Totti Alcresise</h3>
+          <p data-i18n="leyendas.t.text">Referente histórico de la comunidad, que se comunica a través de un bot, «Alejandra», en lugar de usar micrófono. En lo deportivo, disputó una final de liga y dos de copa, y conquistó un trofeo. Debutó con la Royal Academy en la T1 y se despidió con ese mismo club, tras alcanzar su máxima gloria con el Inazuma Kids.</p>
+          <dl class="legend-stats"><div><dt data-i18n="leyendas.t.s1t">Finales</dt><dd data-i18n="leyendas.t.s1d">1 de liga · 2 de copa</dd></div><div><dt data-i18n="leyendas.t.s2t">Palmarés</dt><dd data-i18n="leyendas.t.s2d">1 título</dd></div><div><dt data-i18n="leyendas.deb">Debut</dt><dd data-no-tr>Royal Academy</dd></div></dl>
+        </div>
+      </article>
+
+      <article class="legend-card rv rv-d1" style="--lc:#FF3B3B">
+        <div class="legend-portrait">
+          <img src="assets/marc.webp" alt="Marc" loading="lazy" decoding="async">
+          <span class="legend-vignette" aria-hidden="true"></span>
+          <span class="legend-rank"><i class="ph-bold ph-star"></i><span data-i18n="leyendas.m.rank">Fichaje</span></span>
+        </div>
+        <div class="legend-body">
+          <span class="badge badge-gold" data-i18n="leyendas.payo.role">Presidente · Superliga</span>
+          <h3>Marc</h3>
+          <p data-i18n="leyendas.m.text">Llegó a la liga como uno de los mejores jugadores de Europa, con un amplio palmarés a sus espaldas. En su estreno derrotó al vigente campeón en las dos competiciones más importantes, con la ambición de reescribir la historia del torneo.</p>
+          <dl class="legend-stats"><div><dt data-i18n="leyendas.m.s1t">Origen</dt><dd data-i18n="leyendas.d4rk.s1t"></dd></div><div><dt data-i18n="leyendas.deb">Debut</dt><dd data-i18n="leyendas.m.s2d">Liga y copa</dd></div></dl>
         </div>
       </article>
 

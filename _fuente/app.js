@@ -16,7 +16,7 @@
 
 if (window.gsap && window.ScrollTrigger) gsap.registerPlugin(ScrollTrigger);
 
-var bd = { equipos:[], partidos_liga:[], partidos_ascenso:[], partidos_copa:[], partidos_torneo:[], noticias:[], config:{} };
+var bd = { equipos:[], partidos_liga:[], partidos_ascenso:[], partidos_copa:[], partidos_torneo:[], partidos_conference:[], noticias:[], config:{} };
 window.bd = bd;
 
 var RIVALIDADES = [['Alpino','Academia Plenilunio']];
@@ -164,10 +164,11 @@ function divIcon(e){
    traducción literal de "Superliga"). */
 /* Fútbol Frontier y Torneo Frontier cruzan las dos divisiones: donde se pinta
    un partido suyo va el icono de división en vez de la posición en la tabla. */
-function esCopa(comp){ return comp==='copa'||comp==='torneo'; }
+function esCopa(comp){ return comp==='copa'||comp==='torneo'||comp==='conference'; }
 function compBadge(comp){
   if(comp==='ascenso') return '<span class="badge badge-ascenso">'+esc(T('comp.ascenso','Ascenso Frontier'))+'</span>';
   if(comp==='copa') return '<span class="badge badge-copa">'+esc(T('sec.copa','Fútbol Frontier'))+'</span>';
+  if(comp==='conference') return '<span class="badge badge-conference">'+esc(T('sec.conference','Conference Frontier'))+'</span>';
   if(comp==='torneo') return '<span class="badge badge-torneo">'+esc(T('sec.torneo','Torneo Frontier'))+'</span>';
   return '<span class="badge badge-superliga">'+esc(T('comp.superliga','Superliga Frontier'))+'</span>';
 }
@@ -236,7 +237,7 @@ function renderAll(){
   var pasos=[
     function(){ pasoRender(renderMetrics); pasoRender(renderClas,[curDiv]); },
     function(){ pasoRender(initJornadas); pasoRender(renderMatches); },
-    function(){ pasoRender(renderCopa); pasoRender(renderTorneo); },
+    function(){ pasoRender(renderCopa); pasoRender(renderTorneo); pasoRender(renderConference); },
     function(){ pasoRender(renderTeams,[curTeamDiv]); },
     function(){ pasoRender(renderScorers,[curGol]); },
     function(){ pasoRender(renderNews); },
@@ -327,8 +328,18 @@ function countTo(el,val){
 /* ==========================================================================
    CLASIFICACIÓN
    ========================================================================== */
-var curDiv='SUPERLIGA';
-function matchesOf(div){ return div==='SUPERLIGA'?bd.partidos_liga:bd.partidos_ascenso; }
+var curDiv='CONF_A';
+/* Desde la T5 hay dos conferencias dentro de la Superliga: 'CONF_A' y 'CONF_B'
+   son «divisiones» virtuales (equipo.conferencia). Su liga y su Play-off viven
+   en partidos_liga. */
+function enDiv(e,div){
+  /* Mientras ningún club tenga conferencia asignada, todos salen en la A: así
+     la web no queda vacía entre el cierre de una temporada y el reparto. */
+  if(/^CONF_/.test(div) && !bd.equipos.some(function(x){ return x.conferencia; }))
+    return div==='CONF_A' && !e.archivado;
+  return /^CONF_/.test(div) ? (e.division==='SUPERLIGA'&&e.conferencia===div.slice(5)) : e.division===div;
+}
+function matchesOf(div){ return (div==='SUPERLIGA'||/^CONF_/.test(div))?bd.partidos_liga:bd.partidos_ascenso; }
 
 function orderStandings(list){
   return list.slice().sort(function(a,b){
@@ -348,7 +359,7 @@ function orderStandings(list){
   });
 }
 function prevOrder(div,list){
-  var ms=matchesOf(div).filter(isFin);
+  var ms=matchesOf(div).filter(function(p){ return isFin(p)&&!p.fase; });
   var maxJ=ms.reduce(function(m,p){ return Math.max(m,parseInt(p.jornada)||0); },0);
   /* La penalización de puntos (e.penalizacion) ya va restada en e.pts; aquí
      se descuenta también para que la flecha de tendencia no la ignore. */
@@ -381,8 +392,8 @@ var _posCache=null;
 function posOf(name){
   if(!_posCache){
     _posCache={};
-    ['SUPERLIGA','ASCENSO'].forEach(function(d){
-      orderStandings(bd.equipos.filter(function(e){ return e.division===d&&!e.archivado; }))
+    ['SUPERLIGA','ASCENSO','CONF_A','CONF_B'].forEach(function(d){
+      orderStandings(bd.equipos.filter(function(e){ return enDiv(e,d)&&!e.archivado; }))
         .forEach(function(e,i){ _posCache[e.nombre]=i+1; });
     });
   }
@@ -401,7 +412,7 @@ function sancionMarca(e){
 
 function renderClas(div){
   curDiv=div;
-  var list=bd.equipos.filter(function(e){ return e.division===div&&!e.archivado; });
+  var list=bd.equipos.filter(function(e){ return enDiv(e,div)&&!e.archivado; });
   var ord=orderStandings(list), prev=prevOrder(div,ord), total=ord.length;
   var h='';
   ord.forEach(function(e,i){
@@ -410,7 +421,9 @@ function renderClas(div){
        El Torneo Frontier (6.º-10.º) no se marca en la tabla. En Ascenso sube
        directo el 1.º y del 2.º al 5.º juegan el Play-off por la otra plaza, en
        un azul más claro que el del ascenso directo. */
-    if(div==='SUPERLIGA'){
+    if(/^CONF_/.test(div)){
+      z=pos<=2?'z-po':pos<=4?'z-tf':'z-cf';
+    } else if(div==='SUPERLIGA'){
       if(pos>5&&pos>total-2) z='z-desc'; else if(pos<=3) z='z-po'; else if(pos<=5) z='z-pi';
     } else if(pos===1) z='z-asc'; else if(pos<=5) z='z-pa';
     var pp=prev.indexOf(e.nombre)+1, tr='<span class="tr-s">·</span>';
@@ -428,11 +441,13 @@ function renderClas(div){
   });
   $('tbody-clas').innerHTML = h || '<tr><td colspan="11" style="padding:3rem;text-align:center;color:var(--ink-4)">'+T('empty.equipos','Sin equipos.')+'</td></tr>';
 
-  $('legend-clas').innerHTML = div==='SUPERLIGA'
+  $('legend-clas').innerHTML = /^CONF_/.test(div)
+    ? '<span><i class="z-po"></i>'+T('zone.playoffs','Play-off')+'</span><span><i class="z-tf"></i>'+T('sec.torneo','Torneo Frontier')+'</span><span><i class="z-cf"></i>'+T('sec.conference','Conference Frontier')+'</span>'
+    : div==='SUPERLIGA'
     ? '<span><i class="z-po"></i>'+T('zone.playoffs','Play-off')+'</span><span><i class="z-pi"></i>'+T('zone.playin','Play-in')+'</span><span><i class="z-desc"></i>'+T('zone.descenso','Descenso')+'</span>'
     : '<span><i class="z-asc"></i>'+T('zone.ascenso.directo','Ascenso directo')+'</span><span><i class="z-pa"></i>'+T('zone.playoff.ascenso','Play-off de ascenso')+'</span>';
   var pt=$('playoff-title');
-  if(pt) pt.textContent = div==='SUPERLIGA' ? T('bracket.playoff.title','Cuadro de Play-off / Play-in') : T('bracket.playoff.ascenso','Cuadro del Play-off de ascenso');
+  if(pt) pt.textContent = /^CONF_/.test(div) ? T('bracket.playoff.t5','Cuadro del Play-off') : div==='SUPERLIGA' ? T('bracket.playoff.title','Cuadro de Play-off / Play-in') : T('bracket.playoff.ascenso','Cuadro del Play-off de ascenso');
   renderPlayoff();
 }
 
@@ -455,8 +470,8 @@ function renderPlayoff(){
   if(w) w.style.display='';
   if(reales.length) return renderPlayoffReal(el,reales,asc?'ascenso':'liga');
 
-  var ord=orderStandings(bd.equipos.filter(function(e){ return e.division===curDiv&&!e.archivado; }));
-  if(ord.length<5){ if(w) w.style.display='none'; return; }
+  var ord=orderStandings(bd.equipos.filter(function(e){ return enDiv(e,curDiv)&&!e.archivado; }));
+  if(ord.length<5||/^CONF_/.test(curDiv)){ if(w) w.style.display='none'; return; }
   function side(e,sub){
     if(!e) return '<div class="br-side br-tbd"><span class="nm">'+T('br.tbd','Por definir')+'</span></div>';
     return '<div class="br-side">'+crest(e,18)+'<span class="nm">'+esc(X(e.nombre))+'</span><span class="sc" style="color:var(--ink-5);font-size:.6875rem">'+sub+'</span></div>';
@@ -503,7 +518,7 @@ function renderPlayoffReal(el,ms,comp){
    RESULTADOS
    ========================================================================== */
 var curComp='liga', jornadas=[], jIdx=0;
-function poolOf(c){ return c==='liga'?bd.partidos_liga:c==='ascenso'?bd.partidos_ascenso:c==='torneo'?(bd.partidos_torneo||[]):bd.partidos_copa; }
+function poolOf(c){ return c==='liga'?bd.partidos_liga:c==='ascenso'?bd.partidos_ascenso:c==='torneo'?(bd.partidos_torneo||[]):c==='conference'?(bd.partidos_conference||[]):bd.partidos_copa; }
 
 /* Jornada con la que Resultados agrupa un partido: los cruces de una misma fase
    (p. ej. las dos semifinales del Play-off) comparten hueco aunque el JSON les
@@ -652,6 +667,10 @@ function cuadro(el,pool,comp,vacio){
 function renderTorneo(){
   var el=$('bracket-torneo'); if(!el) return;
   cuadro(el,bd.partidos_torneo||[],'torneo',T('empty.torneo','El Torneo Frontier todavía no tiene cruces publicados.'));
+}
+function renderConference(){
+  var el=$('bracket-conference'); if(!el) return;
+  cuadro(el,bd.partidos_conference||[],'conference',T('empty.conference','La Conference Frontier todavía no tiene cruces publicados.'));
 }
 var gruposCopa={};
 /* La tarjeta de grupo es role=button: Enter / Espacio la abren como un clic. */
@@ -883,10 +902,10 @@ function divisionEnClub(nombreJugador, equipoId){
   return eq?eq.division:null;
 }
 
-var curTeamDiv='SUPERLIGA';
+var curTeamDiv='CONF_A';
 function renderTeams(div){
   curTeamDiv=div;
-  var list=bd.equipos.filter(function(e){ return e.division===div&&!e.archivado; })
+  var list=bd.equipos.filter(function(e){ return enDiv(e,div)&&!e.archivado; })
     .sort(function(a,b){ return (b.pts||0)-(a.pts||0)||cmpClub(a.nombre,b.nombre); });
   $('teams').innerHTML=list.map(function(e){
     var dg=(e.gf||0)-(e.gc||0);
@@ -1501,7 +1520,7 @@ function presidenteFotoDe(nombre){
   return (p&&esImagen(p.foto))?p.foto:null;
 }
 function trofeoFotoDe(cls){
-  var clave=cls==='badge-superliga'?'SUPERLIGA':cls==='badge-ascenso'?'ASCENSO':cls==='badge-copa'?'COPA':cls==='badge-torneo'?'TORNEO':null;
+  var clave=cls==='badge-superliga'?'SUPERLIGA':cls==='badge-ascenso'?'ASCENSO':cls==='badge-copa'?'COPA':cls==='badge-torneo'?'TORNEO':cls==='badge-conference'?'CONFERENCE':null;
   var t=clave&&bd.trofeos&&bd.trofeos[clave];
   return (t&&esImagen(t.foto))?t.foto:null;
 }
@@ -1552,6 +1571,7 @@ function palmares(idx){
   }
   copa('COPA',t.partidos_copa,T('sec.copa','Fútbol Frontier'),'badge-copa');
   copa('TORNEO',t.partidos_torneo,T('sec.torneo','Torneo Frontier'),'badge-torneo');
+  copa('CONFERENCE',t.partidos_conference,T('sec.conference','Conference Frontier'),'badge-conference');
   return out.length?out:null;
 }
 
@@ -1657,7 +1677,7 @@ function agruparPorCompeticion(titulos){
   titulos.forEach(function(x){
     (map[x.cls]=map[x.cls]||{cls:x.cls, comp:x.comp, instancias:[]}).instancias.push(x);
   });
-  return ['badge-superliga','badge-ascenso','badge-copa','badge-torneo']
+  return ['badge-superliga','badge-ascenso','badge-copa','badge-torneo','badge-conference']
     .map(function(k){ return map[k]; })
     .filter(Boolean);
 }
@@ -1680,7 +1700,8 @@ function honourNombreCorto(cls){
     'badge-superliga':T('honours.superliga','Superliga'),
     'badge-ascenso':T('honours.ascenso','Ascenso'),
     'badge-copa':T('honours.copa','Copa'),
-    'badge-torneo':T('honours.torneo','Torneo')
+    'badge-torneo':T('honours.torneo','Torneo'),
+    'badge-conference':T('honours.conference','Conference')
   })[cls]||'';
 }
 function honoursStrip(titulos){
@@ -1826,7 +1847,7 @@ var FAQ=[
   {c:'Empezar en la liga',items:[
     ['¿Cómo me uno a la Superliga Frontier?','Entrando al Discord de la comunidad y presentándote en el canal de incorporaciones. Desde ahí el staff te explica el estado de la temporada en curso y si hay plaza libre de manager o entras en la lista para la siguiente.'],
     ['¿Hay que pagar algo para participar?','No. Es un proyecto de fans sin ánimo de lucro: no se cobra inscripción, no hay suscripciones y la liga no genera ningún beneficio económico.'],
-    ['¿Necesito tener un nivel alto para entrar?','No. Existen dos divisiones precisamente para que cada manager compita contra gente de su nivel. Si empiezas, lo normal es hacerlo en el Ascenso Frontier.'],
+    ['¿Necesito tener un nivel alto para entrar?','No. Los clubes se reparten por bombos entre las dos conferencias para equilibrar los niveles y, según tu posición final, juegas Play-off, Torneo Frontier o Conference Frontier, además de la Copa. Todos los managers tienen una competición a su medida.'],
     ['¿Puedo entrar con la temporada empezada?','Depende de si queda algún club sin manager. Si no lo hay, se entra en la lista de espera para la siguiente temporada o para el mercado de fichajes.'],
     ['¿Se puede participar desde fuera de España?','Sí. Hay managers de varios países y la web está disponible en varios idiomas. Lo único que hay que cuadrar es el horario de los partidos con tu rival.'],
     ['¿Qué necesito para jugar?','Inazuma Eleven: Victory Road y una cuenta de Discord. Nada más.'],
@@ -1850,10 +1871,10 @@ var FAQ=[
     ['¿Se pueden cambiar los dorsales o el once titular?','El once titular lo decide el manager para cada partido. Los dorsales se mantienen dentro de la temporada para que las fichas y las estadísticas sean coherentes.']
   ]},
   {c:'Formato de competición',items:[
-    ['¿Cuántas divisiones hay?','Dos: la Superliga Frontier (1ª división) y el Ascenso Frontier (2ª división), con ascenso y descenso entre ambas cada temporada.'],
-    ['¿Cómo se decide el campeón de la Superliga Frontier?','La liga regular fija las posiciones. Los 5 primeros disputan la fase final: el 4º y el 5º juegan el Play-in (local el 4º), su ganador se enfrenta al 1º en semifinales y el 2º y el 3º juegan la otra semifinal. Los dos ganadores disputan la final.'],
-    ['¿Cómo se asciende y se desciende?','Bajan los dos últimos de la Superliga. Del Ascenso Frontier sube directo el 1º, y la segunda plaza se decide en un Play-off: 2º contra 5º y 3º contra 4º en semifinales, y los ganadores juegan la final.'],
-    ['¿Cómo funciona Fútbol Frontier?','Es la copa oficial de la liga, con los 23 equipos. Los 6 peores del Ascenso Frontier de la temporada anterior juegan una preliminar por sorteo puro; los 3 ganadores se unen a los otros 17 clubes en una fase de grupos de 4 grupos de 5, a una vuelta y con calendario fijo. Los 2 primeros de cada grupo pasan a cuartos, con cruces fijos (1º A–2º C, 1º B–2º D, 1º C–2º A y 1º D–2º B), y de ahí a semifinales y final, todo a partido único.'],
+    ['¿Cuántas divisiones hay?','Una: la Superliga Frontier, con 13 clubes repartidos en dos conferencias, la A con 7 y la B con 6. Desde la Temporada 5 ya no existe el Ascenso Frontier ni hay ascensos ni descensos.'],
+    ['¿Cómo se decide el campeón de la Superliga Frontier?','Cada conferencia juega una liga de ida y vuelta. Los dos primeros de cada una van al Play-off: semifinales 1º A–2º B y 1º B–2º A, y los ganadores juegan la final, que decide el campeón. Todo a partido único.'],
+    ['¿Hay ascensos y descensos?','No. Todos se quedan en la Superliga Frontier. Tu posición final en tu conferencia decide la competición que juegas: 1º y 2º, Play-off; 3º y 4º, Torneo Frontier; el resto, Conference Frontier. Así nadie se queda sin competir.'],
+    ['¿Cómo funciona Fútbol Frontier?','Es la copa oficial de la liga, con los 13 clubes. Se juega una fase de grupos con 4 grupos (el A de 4 clubes y el B, C y D de 3), todos contra todos a una vuelta. Los 2 primeros de cada grupo pasan a cuartos, con cruces fijos (1º A–2º C, 1º B–2º D, 1º C–2º A y 1º D–2º B), y de ahí a semifinales y final, todo a partido único.'],
     ['¿Cómo se desempata en la clasificación?','Por puntos; después diferencia de goles, goles a favor, goles en contra, partidos ganados, empatados, perdidos, partidos jugados y, por último, orden alfabético.'],
     ['¿Y en la tabla de goleadores?','Por goles marcados. Cuando varios jugadores empatan, se ordenan alfabéticamente entre ellos: quién marcó antes en el calendario no es un criterio deportivo.'],
     ['¿Qué pasa si una eliminatoria acaba en empate?','Se juega una prórroga y, si persiste el empate, se resuelve en penaltis. El resultado de la tanda queda reflejado en el detalle del partido.'],
@@ -1865,12 +1886,13 @@ var FAQ=[
        tipo "cómo funciona todo el formato". No introduce ningún dato nuevo,
        solo lo reformula junto — ver auditoría GEO de esta sesión. Traducida
        en faq-dict.js como faq.q3.9 / faq.a3.9. */
-    ['¿Cómo funciona el formato completo de la Superliga Frontier, de la liga regular al campeón?','La Superliga Frontier decide su campeón en dos fases. La liga regular fija las posiciones de los 10 equipos. Los 5 primeros disputan la fase final: el 4º y el 5º juegan el Play-in, su ganador se mide al 1º en semifinales y el 2º y el 3º juegan la otra; los ganadores disputan la final, y de ahí sale el campeón. Del 6º al 10º juegan el Torneo Frontier. Al mismo tiempo, el resultado de la liga regular decide el ascenso y el descenso entre divisiones: bajan los dos últimos de la Superliga y suben el 1º del Ascenso Frontier y el ganador de su Play-off (2º contra 5º y 3º contra 4º). Ambos mecanismos comparten la misma tabla de clasificación, por lo que jugar por el título y jugar por no descender son, durante buena parte de la temporada, la misma pelea.'],
-    ['¿Qué es el Torneo Frontier?','Un torneo conmemorativo de eliminación directa para el 6º, 7º, 8º, 9º y 10º de la Superliga y el 1º del Ascenso Frontier. Los cuartos se sortean entre el 8º, el 9º, el 10º y el 1º del Ascenso; un segundo sorteo cruza a los dos ganadores con el 6º y el 7º en semifinales, y los vencedores juegan la final. Son 5 partidos a partido único, con prórroga y penaltis si hace falta.']
+    ['¿Cómo funciona el formato completo de la Superliga Frontier?','La Superliga Frontier reúne a 13 clubes en dos conferencias, repartidos por bombos para equilibrar niveles: la A con 7 (12 partidos por club) y la B con 6 (10 partidos), ambas de ida y vuelta y con su propia clasificación. Según la posición final de cada conferencia, el 1º y el 2º juegan el Play-off (1º A–2º B y 1º B–2º A, y final), el 3º y el 4º juegan el Torneo Frontier (3º A–4º B y 3º B–4º A, y final) y el resto, del 5º al 7º de la A y el 5º y 6º de la B, la Conference Frontier. Todas las eliminatorias son a partido único, y además los 13 clubes juegan la Copa Fútbol Frontier: así nadie se queda fuera.'],
+    ['¿Qué es el Torneo Frontier?','Una eliminatoria para el 3º y el 4º de cada conferencia. Semifinales: 3º A contra 4º B y 3º B contra 4º A, y los ganadores juegan la final. Son 3 partidos a partido único, con prórroga y penaltis si hace falta.'],
+    ['¿Qué es la Conference Frontier?','La competición de los puestos 5º a 7º de la A y 5º y 6º de la B, cinco clubes en total. Primero se ordenan los cinco por puntos, diferencia de goles y goles a favor; luego el 4º juega una ronda previa contra el 5º, el 1º se mide al ganador en semifinales, el 2º juega contra el 3º en la otra, y los ganadores van a la final. Todo a partido único.']
   ]},
   {c:'La web y los datos',items:[
     ['¿Cada cuánto se actualizan los datos?','Después de cada jornada. Clasificación, resultados, goleadores y fichas salen todos del mismo archivo de datos oficial de la liga.'],
-    ['¿Qué significan los colores de la clasificación?','Marcan las zonas de Play-off, Play-in y descenso en la Superliga, y las de ascenso directo y Play-off de ascenso en el Ascenso Frontier. La leyenda está justo debajo de la tabla.'],
+    ['¿Qué significan los colores de la clasificación?','Marcan en la tabla de cada conferencia los puestos de Play-off (1º y 2º), Torneo Frontier (3º y 4º) y Conference Frontier (del 5º en adelante). La leyenda está justo debajo de la tabla.'],
     ['¿Qué son las afinidades elementales?','La afinidad de cada jugador dentro del juego: Fuego, Montaña, Bosque, Aire y Neutro. Aparecen en su ficha, en la tabla de goleadores y en el detalle de cada partido.'],
     ['¿Puedo compartir la ficha de un jugador o un resultado?','Sí. En la ficha de jugador y en el detalle de partido hay un botón para descargar una tarjeta en imagen, lista para publicar.'],
     ['¿En qué idiomas está la web?','En 30 idiomas. La web se abre en el idioma de tu navegador y puedes cambiarlo en cualquier momento desde el selector de idioma de la cabecera.'],
@@ -2073,8 +2095,8 @@ async function shareMatch(comp,idx){
   ctx.fillStyle=seam; ctx.fillRect(W/2-.5,60,1,H-120);
 
   // Cabecera: competición + fase/jornada
-  var compTxt=(comp==='ascenso'?T('comp.ascenso','Ascenso Frontier'):comp==='copa'?T('sec.copa','Fútbol Frontier'):comp==='torneo'?T('sec.torneo','Torneo Frontier'):T('comp.superliga','Superliga Frontier')).toUpperCase();
-  var compCol=comp==='ascenso'?'#3E7BFF':comp==='copa'?'#FF3B3B':comp==='torneo'?'#22C57F':'#FF5100';
+  var compTxt=(comp==='ascenso'?T('comp.ascenso','Ascenso Frontier'):comp==='copa'?T('sec.copa','Fútbol Frontier'):comp==='conference'?T('sec.conference','Conference Frontier'):comp==='torneo'?T('sec.torneo','Torneo Frontier'):T('comp.superliga','Superliga Frontier')).toUpperCase();
+  var compCol=comp==='ascenso'?'#3E7BFF':comp==='copa'?'#FF3B3B':comp==='torneo'?'#22C57F':comp==='conference'?'#A06BFF':'#FF5100';
   var sub=(p.fase?faseName(p.fase):T('jornada.label','JORNADA')+' '+(p.jornada||'')).toUpperCase();
   var HF='600 15px '+F_MONO;
   var w1=pillWidth(ctx,compTxt,HF,20), w2=pillWidth(ctx,sub,HF,20);
@@ -2416,7 +2438,7 @@ document.addEventListener('DOMContentLoaded', function(){
       if(en.isIntersecting) tabLinks.forEach(function(l){ l.classList.toggle('on',l.getAttribute('href')==='#'+en.target.id); });
     });
   },{rootMargin:'-40% 0px -55% 0px'});
-  ['clasificacion','resultados','copa','torneo','equipos','goleadores'].forEach(function(id){ var el=$(id); if(el) io.observe(el); });
+  ['clasificacion','resultados','copa','torneo','conference','equipos','goleadores'].forEach(function(id){ var el=$(id); if(el) io.observe(el); });
 
   document.addEventListener('mousemove',function(e){
     var c=e.target.closest ? e.target.closest('.spotlight') : null; if(!c) return;
@@ -2656,8 +2678,8 @@ function observeReveals(){
 window.renderClasificacion=function(){ renderClas(curDiv); };
 window.renderTarjetasEquipos=function(){ renderTeams(curTeamDiv); };
 window.initGoleadores=function(){ renderScorers(curGol); };
-window.renderPartidosCopa=function(){ renderCopa(); renderTorneo(); renderMatches(); };
+window.renderPartidosCopa=function(){ renderCopa(); renderTorneo(); renderConference(); renderMatches(); };
 window.renderNoticias=function(){ renderNews(); };
-window.renderArbolCopa=function(){ renderCopa(); renderTorneo(); renderPlayoff(); };
+window.renderArbolCopa=function(){ renderCopa(); renderTorneo(); renderConference(); renderPlayoff(); };
 
 })();

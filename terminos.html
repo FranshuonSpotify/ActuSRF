@@ -758,7 +758,9 @@ table.tbl tbody tr:last-child td{ border-bottom:0; }
    Retrato grande a sangre con luz de color propia por persona, y una ficha
    con sus datos debajo. Antes eran dos tarjetas de 150px en blanco y negro:
    parecían miniaturas de relleno, no un salón de la fama. */
-.legends{ display:grid; grid-template-columns:1fr 1fr; gap:1.25rem; }
+.legends{ display:grid; grid-template-columns:repeat(6,1fr); gap:1.25rem; }
+.legend-card{ grid-column:span 2; }
+.legend-card:nth-child(n+4){ grid-column:span 3; }
 .legend-card{
   position:relative; display:flex; flex-direction:column; overflow:hidden;
   background:var(--surface); border:1px solid var(--line); border-radius:var(--r-xl);
@@ -801,7 +803,7 @@ table.tbl tbody tr:last-child td{ border-bottom:0; }
 .legend-stats > div{ flex:1; min-width:96px; padding:.75rem .875rem; border:1px solid var(--line); border-radius:var(--r); background:rgba(255,255,255,.02); }
 .legend-stats dt{ font-family:var(--f-mono); font-size:.5625rem; letter-spacing:.14em; text-transform:uppercase; color:var(--ink-5); }
 .legend-stats dd{ margin-top:.3rem; font-size:.9375rem; font-weight:500; letter-spacing:-.02em; }
-@media (max-width:900px){ .legends{ grid-template-columns:1fr; } }
+@media (max-width:900px){ .legends{ grid-template-columns:1fr; } .legend-card,.legend-card:nth-child(n+4){ grid-column:auto; } }
 
 /* ============================ STAFF ============================
    Cada persona con su espacio: retrato en vertical, rol, club y luz propia.

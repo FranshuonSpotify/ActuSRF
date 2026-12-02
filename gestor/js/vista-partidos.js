@@ -21,12 +21,12 @@ var edit = null;                       // {comp, idx, ev} mientras el editor est
 var TODAS = '*';                       // valor del selector para «todas las jornadas»
 
 function d(){ return SFG.d(); }
-function lista(comp){ return comp==='ascenso'?d().partidos_ascenso:comp==='copa'?d().partidos_copa:comp==='torneo'?d().partidos_torneo:d().partidos_liga; }
+function lista(comp){ return comp==='ascenso'?d().partidos_ascenso:comp==='copa'?d().partidos_copa:comp==='torneo'?d().partidos_torneo:comp==='conference'?d().partidos_conference:d().partidos_liga; }
 /* La vista de cuadro sirve a Fútbol Frontier ('copa') y al Torneo Frontier
    ('torneo'): misma tabla y mismo cuadro, cada una con su lista. */
 var copaComp = 'copa';
 function cl(){ return lista(copaComp); }
-function esCopa(comp){ return comp==='copa' || comp==='torneo'; }
+function esCopa(comp){ return comp==='copa' || comp==='torneo' || comp==='conference'; }
 
 /* Jornadas presentes en una competición, en orden numérico. */
 function jornadas(comp){
@@ -383,13 +383,13 @@ function refrescarBarra(){
    COPA
    -------------------------------------------------------------------------- */
 function pintarCopa(el){
-  var ms = cl(), esTorneo = copaComp==='torneo';
+  var ms = cl(), esTorneo = copaComp==='torneo' || copaComp==='conference';
   var fases = C.FASES_TODAS.filter(function(f){ return ms.some(function(p){ return p.fase===f; }); });
   var otras = Array.from(new Set(ms.map(function(p){ return p.fase; })
     .filter(function(f){ return f && C.FASES_TODAS.indexOf(f)<0; })));
 
   el.innerHTML =
-    U.cabecera(esTorneo?'Torneo Frontier':'Fútbol Frontier',ms.length+' cruces · las rondas se encadenan solas por el ganador de la anterior',
+    U.cabecera(copaComp==='conference'?'Conference Frontier':esTorneo?'Torneo Frontier':'Fútbol Frontier',ms.length+' cruces · las rondas se encadenan solas por el ganador de la anterior',
       '<button class="btn btn-primary btn-sm" data-a="copa:nuevo"><i class="ph-bold ph-plus"></i> Añadir cruce</button>')+
     '<div class="g-filtros">'+
       '<select class="inp inp-sm" style="width:auto" data-c="copa:fase">'+
@@ -634,7 +634,7 @@ function montarCuadro(){
       var r = C.moverEnCuadro(d(),
         {idx:Number(dd.desde.dataset.slot), lado:dd.desde.dataset.lado},
         {idx:Number(dd.hasta.dataset.slot), lado:dd.hasta.dataset.lado},
-        copaComp==='torneo' ? 'partidos_torneo' : 'partidos_copa');
+        copaComp==='torneo' ? 'partidos_torneo' : copaComp==='conference' ? 'partidos_conference' : 'partidos_copa');
       if(!r){
         U.aviso('Ese movimiento dejaria el cruce invalido.', 'ojo');
         return U.refrescar();
@@ -767,7 +767,7 @@ function nuevoPartido(comp){
     fecha:'', estado:'PENDIENTE', local:'', visitante:'',
     goles_l:0, goles_v:0, detalles:' / '
   };
-  if(esCopa(comp)){ p.fase=comp==='torneo'?'CUARTOS DE FINAL':'PRELIMINAR'; p.grupo=''; p.origen_local=null; p.origen_visitante=null; delete p.jornada; }
+  if(esCopa(comp)){ p.fase=comp==='torneo'?'SEMIFINALES':comp==='conference'?'RONDA 1 (PREVIA)':'FASE DE GRUPOS'; p.grupo=''; p.origen_local=null; p.origen_visitante=null; delete p.jornada; }
   lista(comp).push(p);
   U.cambio();
 }
@@ -1274,6 +1274,15 @@ U.registrar('torneo', {
   render: function(el, param){
     if(copaComp!=='torneo') copaFase = '';
     copaComp = 'torneo';
+    if(param && param.fase) copaFase = param.fase;
+    pintarCopa(el);
+  }
+});
+
+U.registrar('conference', {
+  render: function(el, param){
+    if(copaComp!=='conference') copaFase = '';
+    copaComp = 'conference';
     if(param && param.fase) copaFase = param.fase;
     pintarCopa(el);
   }

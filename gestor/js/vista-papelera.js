@@ -26,6 +26,9 @@ function pintarPapelera(el){
   var D = d();
   var arch = D.equipos.filter(function(e){ return e.archivado; });
   var libres = D.agentes_libres || [];
+  var jugadoresArch = arch.reduce(function(a,e){ return a+((e.jugadores||[]).length); }, 0);
+  var fantasma = C.temporadasFantasma(D);
+  var sinCerrar = C.etapasArchivadasAbiertas(D);
 
   el.innerHTML =
     U.cabecera('Papelera', 'Lo que existe en el archivo pero no sale en la web')+
@@ -33,7 +36,9 @@ function pintarPapelera(el){
     '<div class="card" style="padding:var(--g5)">'+
       '<div style="display:flex;align-items:center;gap:var(--g3);margin-bottom:.35rem;flex-wrap:wrap">'+
         '<h3 style="font-size:.9375rem">Clubes archivados</h3>'+
-        '<span class="pastilla">'+arch.length+'</span></div>'+
+        '<span class="pastilla">'+arch.length+'</span>'+
+        (jugadoresArch ? '<button class="btn btn-secondary btn-sm" style="margin-left:auto" data-a="papelera:liberarArchivados">Enviar sus '+jugadoresArch+' jugadores a agentes libres</button>' : '')+
+      '</div>'+
       '<p class="ayuda" style="margin-bottom:var(--g4)">No aparecen en la clasificación ni en Equipos, pero '+
         '<b>sus partidos siguen contando</b> para los rivales. Por eso se archivan en vez de borrarse.</p>'+
       (arch.length
@@ -69,6 +74,32 @@ function pintarPapelera(el){
         : '')+
     '</div>'+
 
+    (sinCerrar.length ?
+    '<div class="g-hueco"></div>'+
+    '<div class="card" style="padding:var(--g5)">'+
+      '<div style="display:flex;align-items:center;gap:var(--g3);margin-bottom:.35rem;flex-wrap:wrap">'+
+        '<h3 style="font-size:.9375rem">Etapas de archivados sin cerrar</h3>'+
+        '<span class="pastilla">'+sinCerrar.length+'</span>'+
+        '<button class="btn btn-secondary btn-sm" style="margin-left:auto" data-a="papelera:cerrarEtapasArchivados">Cerrar con la fecha real</button>'+
+      '</div>'+
+      '<p class="ayuda">'+sinCerrar.length+' jugadores siguen con la etapa «abierta» en un club que ya está archivado: '+
+        'cada vez que cierras temporada o los traspasas, esa etapa se alarga como si el club siguiera compitiendo. '+
+        'Este botón la cierra con la última temporada en la que de verdad aparecen en ese club (según las copias archivadas); '+
+        'si esa copia no existe, sólo la congela tal como está.</p>'+
+    '</div>' : '')+
+
+    (fantasma.real!=null && fantasma.filas.length ?
+    '<div class="g-hueco"></div>'+
+    '<div class="card" style="padding:var(--g5)">'+
+      '<div style="display:flex;align-items:center;gap:var(--g3);margin-bottom:.35rem;flex-wrap:wrap">'+
+        '<h3 style="font-size:.9375rem">Temporadas fantasma</h3>'+
+        '<span class="pastilla">'+fantasma.filas.length+'</span>'+
+        '<button class="btn btn-secondary btn-sm" style="margin-left:auto" data-a="papelera:corregirFantasma">Corregir a Temporada '+fantasma.real+'</button>'+
+      '</div>'+
+      '<p class="ayuda">La copia archivada más antigua que hay en el archivo es <b>Temporada '+fantasma.real+'</b>: de una Temporada 1 real no hay ningún dato. '+
+        'Aun así, '+fantasma.filas.length+' jugadores tienen su primera etapa etiquetada «Temporada 1» — un rótulo heredado, no un hecho. Este botón lo corrige a «Temporada '+fantasma.real+'» sin tocar nada más de su historial.</p>'+
+    '</div>' : '')+
+
     '<div class="g-hueco"></div>'+
     '<div class="card" style="padding:var(--g5)">'+
       '<h3 style="font-size:.9375rem;margin-bottom:.35rem">Copias de seguridad</h3>'+
@@ -102,7 +133,53 @@ U.registrar('papelera', {
       });
     },
     ver: function(el){ U.irA('equipos', {id:el.dataset.id}); },
-    irTraspasos: function(){ U.irA('traspasos'); }
+    irTraspasos: function(){ U.irA('traspasos'); },
+    liberarArchivados: function(){
+      var D = d();
+      var n = D.equipos.filter(function(e){ return e.archivado; })
+        .reduce(function(a,e){ return a+((e.jugadores||[]).length); }, 0);
+      if(!n) return;
+      U.confirmar({
+        titulo:'Enviar a agentes libres',
+        texto:'Los '+n+' jugadores que hoy están en clubes archivados se quedarán sin club. Cierra su etapa en el club archivado y no aparecerán en la web pública hasta que se les fiche de nuevo.',
+        ok:'Enviar los '+n+' a agentes libres'
+      }).then(function(si){
+        if(!si) return;
+        var hechos = C.liberarArchivados(D);
+        U.cambio();
+        U.aviso(hechos+' jugadores enviados a agentes libres.', 'ok');
+      });
+    },
+    cerrarEtapasArchivados: function(){
+      var D = d();
+      var filas = C.etapasArchivadasAbiertas(D);
+      if(!filas.length) return;
+      U.confirmar({
+        titulo:'Cerrar etapas de archivados',
+        texto:'Se cerrarán '+filas.length+' etapas abiertas en clubes archivados, con la última temporada real en la que hay constancia de que jugaron ahí (o congeladas tal cual si no hay copia de esa temporada). No cambia nada más de su historial.',
+        ok:'Cerrar '+filas.length
+      }).then(function(si){
+        if(!si) return;
+        var n = C.corregirEtapasArchivadas(D);
+        U.cambio();
+        U.aviso(n+' etapas cerradas.', 'ok');
+      });
+    },
+    corregirFantasma: function(){
+      var D = d();
+      var f = C.temporadasFantasma(D);
+      if(!f.filas.length) return;
+      U.confirmar({
+        titulo:'Corregir temporadas fantasma',
+        texto:'Se corregirá el inicio de etapa de '+f.filas.length+' jugadores de «Temporada 1» a «Temporada '+f.real+'», que es la primera temporada de la que hay datos reales. No se toca nada más de su historial.',
+        ok:'Corregir '+f.filas.length
+      }).then(function(si){
+        if(!si) return;
+        var n = C.corregirTemporadasFantasma(D);
+        U.cambio();
+        U.aviso(n+' etapas corregidas.', 'ok');
+      });
+    }
   },
   render: pintarPapelera
 });

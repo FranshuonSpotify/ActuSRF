@@ -114,8 +114,14 @@ function sf_formOf(array $matches, string $division, string $name, int $n): arra
    tendencia (▲/▼) respecto a la jornada anterior -- se deja el punto neutro
    "·", que es el estado por defecto y no rompe nada visualmente. */
 function sf_renderClasBody(array $equipos, array $partidosLiga, string $div): string {
-    $matches = $div === 'SUPERLIGA' ? $partidosLiga['liga'] : $partidosLiga['ascenso'];
-    $list = array_values(array_filter($equipos, fn($e) => ($e['division'] ?? '') === $div && empty($e['archivado'])));
+    // Desde la T5, 'CONF_A' / 'CONF_B' son las conferencias de la Superliga.
+    $esConf = str_starts_with($div, 'CONF_');
+    $matches = ($div === 'SUPERLIGA' || $esConf) ? $partidosLiga['liga'] : $partidosLiga['ascenso'];
+    // Sin ningún club con conferencia asignada, todos salen en la A (igual que app.js).
+    $hayConf = (bool)array_filter($equipos, fn($e) => !empty($e['conferencia']));
+    $list = array_values(array_filter($equipos, fn($e) => empty($e['archivado']) && ($esConf
+        ? ($hayConf ? (($e['division'] ?? '') === 'SUPERLIGA' && ($e['conferencia'] ?? '') === substr($div, 5)) : $div === 'CONF_A')
+        : ($e['division'] ?? '') === $div)));
     $ord = sf_orderStandings($list);
     $total = count($ord);
     $h = '';
@@ -123,7 +129,9 @@ function sf_renderClasBody(array $equipos, array $partidosLiga, string $div): st
         $pos = $i + 1;
         $dg = (int)($e['gf'] ?? 0) - (int)($e['gc'] ?? 0);
         $z = '';
-        if ($div === 'SUPERLIGA') {
+        if ($esConf) {
+            $z = $pos <= 2 ? 'z-po' : ($pos <= 4 ? 'z-tf' : 'z-cf');
+        } elseif ($div === 'SUPERLIGA') {
             // Temporada 4, igual que renderClas() de app.js.
             if ($pos > 5 && $pos > $total - 2) $z = 'z-desc'; elseif ($pos <= 3) $z = 'z-po'; elseif ($pos <= 5) $z = 'z-pi';
         } elseif ($pos === 1) $z = 'z-asc'; elseif ($pos <= 5) $z = 'z-pa';
@@ -439,12 +447,13 @@ function sf_actualizarTablas(string $path, array $datos): bool {
     $partidosCopa = $datos['partidos_copa'] ?? [];
 
     $cambiado = false;
-    $cambiado = sf_setInnerHtmlById($html, 'tbody-clas', sf_renderClasBody($equipos, ['liga' => $partidosLiga, 'ascenso' => $datos['partidos_ascenso'] ?? []], 'SUPERLIGA')) || $cambiado;
+    $cambiado = sf_setInnerHtmlById($html, 'tbody-clas', sf_renderClasBody($equipos, ['liga' => $partidosLiga, 'ascenso' => $datos['partidos_ascenso'] ?? []], 'CONF_A')) || $cambiado;
     [$matchesHtml, $jLabel] = sf_renderMatchesLastJornada($partidosLiga, $equiposPorNombre);
     $cambiado = sf_setInnerHtmlById($html, 'matches', $matchesHtml) || $cambiado;
     $cambiado = sf_setInnerHtmlById($html, 'scorers', sf_renderScorers($equipos, $partidosLiga)) || $cambiado;
     $cambiado = sf_setInnerHtmlById($html, 'bracket-copa', sf_renderCopa($partidosCopa, $equiposPorNombre)) || $cambiado;
     $cambiado = sf_setInnerHtmlById($html, 'bracket-torneo', sf_renderCopa($datos['partidos_torneo'] ?? [], $equiposPorNombre, 'torneo', 'El Torneo Frontier todavía no tiene cruces publicados.')) || $cambiado;
+    $cambiado = sf_setInnerHtmlById($html, 'bracket-conference', sf_renderCopa($datos['partidos_conference'] ?? [], $equiposPorNombre, 'conference', 'La Conference Frontier todavía no tiene cruces publicados.')) || $cambiado;
     sf_setInnerHtmlById($html, 'groups-copa', sf_renderGruposCopa($partidosCopa, $equiposPorNombre));
     if ($cambiado) sf_actualizarDateModified($html);
 

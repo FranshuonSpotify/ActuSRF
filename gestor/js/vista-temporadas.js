@@ -261,7 +261,7 @@ function tarjeta(t, i){
    -------------------------------------------------------------------------- */
 var A = {
   /* Apuntar el campeón a mano. Hace falta porque el derivado es «el que más
-     puntos tiene», y con play-off el campeón es quien gana la final. */
+     puntos tiene», y con Play-off el campeón es quien gana la final. */
   campeon: function(el){
     var ti = Number(el.dataset.i), clave = el.dataset.c;
     var t = d().historial_temporadas[ti];

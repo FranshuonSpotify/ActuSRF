@@ -78,6 +78,7 @@ function contadores(){
   $('n-partidos').textContent = d.partidos_liga.length + d.partidos_ascenso.length;
   $('n-copa').textContent = d.partidos_copa.length;
   $('n-torneo').textContent = (d.partidos_torneo||[]).length || '';
+  $('n-conference').textContent = (d.partidos_conference||[]).length || '';
   $('n-noticias').textContent = d.noticias.length;
   $('n-resenas').textContent = (d.config.resenas||[]).length || '';
   $('n-temporadas').textContent = d.historial_temporadas.length || '';
@@ -366,12 +367,12 @@ $('q').addEventListener('input', function(){
   if(jug.length) grupos.push(['Jugadores', jug]);
 
   var par = [];
-  [['liga','partidos_liga'],['ascenso','partidos_ascenso'],['copa','partidos_copa'],['torneo','partidos_torneo']].forEach(function(c){
+  [['liga','partidos_liga'],['ascenso','partidos_ascenso'],['copa','partidos_copa'],['torneo','partidos_torneo'],['conference','partidos_conference']].forEach(function(c){
     (d[c[1]]||[]).forEach(function(p,i){
       if(par.length>=8) return;
       if(C.norm(p.local+' '+p.visitante).indexOf(n)>=0)
         par.push({t:(p.local||'?')+' – '+(p.visitante||'?'), s:(p.fase||('Jornada '+p.jornada))+' · '+p.estado,
-                  v:(c[0]==='copa'||c[0]==='torneo')?c[0]:'partidos', p:{comp:c[0], idx:i}});
+                  v:(c[0]==='copa'||c[0]==='torneo'||c[0]==='conference')?c[0]:'partidos', p:{comp:c[0], idx:i}});
     });
   });
   if(par.length) grupos.push(['Partidos', par]);

@@ -16,7 +16,7 @@
 var SFG = window.SFG, C = SFG.core, U = SFG.ui;
 var esc = C.esc;
 
-var izq = null, der = null, q = '';
+var izq = null, der = null, q = '', buscarNombre = '';
 
 function d(){ return SFG.d(); }
 
@@ -24,6 +24,13 @@ function pintar(el, param){
   var D = d();
   var activos = D.equipos.filter(function(e){ return !e.archivado; })
     .sort(function(a,b){ return a.nombre.localeCompare(b.nombre,'es'); });
+  /* Los archivados también entran en los selectores: si no, un jugador que
+     quedó atrapado en un club archivado no tiene forma de salir de él más
+     que editando el JSON a mano. Se listan aparte para que no se confundan
+     con los clubes que sí compiten hoy. */
+  var archivados = D.equipos.filter(function(e){ return e.archivado; })
+    .sort(function(a,b){ return a.nombre.localeCompare(b.nombre,'es'); });
+  var todos = activos.concat(archivados);
   if(param && param.id) izq = param.id;
   if(!izq && activos[0]) izq = activos[0].id;
   if(!der && activos[1]) der = activos[1].id;
@@ -33,14 +40,18 @@ function pintar(el, param){
   el.innerHTML =
     U.cabecera('Traspasos', 'Arrastra jugadores entre columnas. Cada movimiento cierra la etapa del club de origen y abre la del destino.')+
     '<div class="g-filtros">'+
-      '<input class="inp inp-sm" style="width:240px" type="search" placeholder="Filtrar jugadores…" value="'+esc(q)+'" data-c="traspasos:filtro">'+
+      '<input class="inp inp-sm" style="width:280px" type="search" placeholder="¿En qué equipo está… ? (busca en todos, incluidos archivados)" value="'+esc(buscarNombre)+'" data-c="traspasos:buscar">'+
+    '</div>'+
+    buscador(D)+
+    '<div class="g-filtros">'+
+      '<input class="inp inp-sm" style="width:240px" type="search" placeholder="Filtrar jugadores de las columnas…" value="'+esc(q)+'" data-c="traspasos:filtro">'+
       '<span class="ayuda" style="margin-left:auto">'+D.agentes_libres.length+' agentes libres</span>'+
     '</div>'+
 
     '<div class="rejilla" style="--min:280px;align-items:start">'+
-      columnaClub(A, 'izq', activos)+
+      columnaClub(A, 'izq', todos)+
       columnaLibres(D)+
-      columnaClub(B, 'der', activos)+
+      columnaClub(B, 'der', todos)+
     '</div>'+
 
     '<div class="g-hueco"></div>'+
@@ -54,22 +65,52 @@ function pintar(el, param){
   montar();
 }
 
-function columnaClub(e, lado, activos){
+function columnaClub(e, lado, todos){
   if(!e) return '<div class="card" style="padding:var(--g5)"><p class="ayuda">Sin club seleccionado.</p></div>';
   var js = filtrar(e.jugadores||[]);
   return '<div class="card" style="padding:var(--g4)">'+
     '<select class="inp inp-sm" style="margin-bottom:var(--g3)" data-c="traspasos:club" data-lado="'+lado+'" aria-label="Club de la columna">'+
-      activos.map(function(x){ return '<option value="'+esc(x.id)+'"'+(x.id===e.id?' selected':'')+'>'+esc(x.nombre)+'</option>'; }).join('')+
+      todos.map(function(x){ return '<option value="'+esc(x.id)+'"'+(x.id===e.id?' selected':'')+'>'+esc(x.nombre)+(x.archivado?' (archivado)':'')+'</option>'; }).join('')+
     '</select>'+
     '<div style="display:flex;align-items:center;gap:.4rem;margin-bottom:var(--g2)">'+
       U.escudo(e)+
       '<span class="ayuda">'+((e.jugadores||[]).length)+' jugadores · '+
-        ((e.jugadores||[]).filter(function(j){ return j.titular; }).length)+' titulares</span>'+
+        ((e.jugadores||[]).filter(function(j){ return j.titular; }).length)+' titulares'+
+        (e.archivado?' · <b>archivado</b>':'')+'</span>'+
     '</div>'+
     '<div class="dnd-col" data-destino="'+esc(e.id)+'" style="min-height:180px">'+
       (js.length ? js.map(function(j){ return ficha(j, e); }).join('')
                  : '<div class="vacio">'+(q?'Nadie coincide con el filtro.':'Plantilla vacía.')+'</div>')+
     '</div></div>';
+}
+
+/* "¿En qué equipo está?" — busca por nombre en TODOS los clubes (activos y
+   archivados) y en agentes libres, y deja un botón para cargar ese club
+   directamente en la columna izquierda. Sin esto, encontrar a un jugador
+   metido en uno de los 30 clubes archivados es abrir equipo por equipo. */
+function buscador(D){
+  if(!buscarNombre) return '';
+  var n = C.norm(buscarNombre);
+  var res = [];
+  D.equipos.forEach(function(e){
+    (e.jugadores||[]).forEach(function(j){
+      if(C.norm(j.nombre).indexOf(n)>=0) res.push({j:j, e:e});
+    });
+  });
+  (D.agentes_libres||[]).forEach(function(j){
+    if(C.norm(j.nombre).indexOf(n)>=0) res.push({j:j, e:null});
+  });
+  if(!res.length) return '<p class="ayuda" style="margin:.5rem 0">Nadie coincide con «'+esc(buscarNombre)+'».</p>';
+  return '<div class="card" style="padding:var(--g3);margin-bottom:var(--g3)">'+
+    res.slice(0,12).map(function(r){
+      return '<div style="display:flex;align-items:center;gap:.5rem;padding:.3rem 0">'+
+        '<span class="nm">'+esc(r.j.nombre)+'</span>'+
+        '<span class="ayuda">'+(r.e ? esc(r.e.nombre)+(r.e.archivado?' (archivado)':'') : 'agente libre')+'</span>'+
+        (r.e ? '<button class="btn btn-secondary btn-sm" style="margin-left:auto" data-a="traspasos:irA" data-id="'+esc(r.e.id)+'">Llevar a la izquierda</button>' : '')+
+      '</div>';
+    }).join('')+
+    (res.length>12 ? '<p class="ayuda">Y '+(res.length-12)+' más. Afina la búsqueda.</p>' : '')+
+  '</div>';
 }
 
 function columnaLibres(D){
@@ -163,6 +204,8 @@ function confirmarTraspaso(nombre, origenId, destinoId){
 
 var A = {
   filtro: function(el){ q = el.value; U.refrescar(); },
+  buscar: function(el){ buscarNombre = el.value; U.refrescar(); },
+  irA: function(el){ izq = el.dataset.id; U.refrescar(); },
   club: function(el){
     if(el.dataset.lado==='izq') izq = el.value; else der = el.value;
     U.refrescar();

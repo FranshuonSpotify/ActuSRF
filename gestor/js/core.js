@@ -87,7 +87,7 @@ function esRegular(p){ return !p.fase; }
 
 function equipo(nombre){ return D&&D.equipos.find(function(e){ return e.nombre===nombre; }); }
 function equipoPorId(id){ return D&&D.equipos.find(function(e){ return e.id===id; }); }
-function pool(comp){ return comp==='ascenso'?D.partidos_ascenso:comp==='copa'?D.partidos_copa:comp==='torneo'?D.partidos_torneo:D.partidos_liga; }
+function pool(comp){ return comp==='ascenso'?D.partidos_ascenso:comp==='copa'?D.partidos_copa:comp==='torneo'?D.partidos_torneo:comp==='conference'?D.partidos_conference:D.partidos_liga; }
 
 /* --------------------------------------------------------------------------
    2. CLASIFICACIÓN — orderStandings() de app.js, criterio por criterio
@@ -176,7 +176,7 @@ function tablaGrupoCerrada(lista,g){
   return ordenGrupo(Object.keys(t).map(function(k){ return t[k]; })).map(function(r){ return r.n; });
 }
 function materializarCruces(d){
-  ['partidos_liga','partidos_ascenso','partidos_copa','partidos_torneo'].forEach(function(clave){
+  ['partidos_liga','partidos_ascenso','partidos_copa','partidos_torneo','partidos_conference'].forEach(function(clave){
     var lista=d[clave]; if(!Array.isArray(lista)) return;
     /* Una pasada por nivel del cuadro: grupos → cuartos → semis → final. */
     for(var pasada=0; pasada<8; pasada++){
@@ -455,7 +455,7 @@ function cerrarTemporada(d, opciones){
   });
 
   if(opciones.vaciarCalendario){
-    ['partidos_liga','partidos_ascenso','partidos_copa','partidos_torneo'].forEach(function(k){
+    ['partidos_liga','partidos_ascenso','partidos_copa','partidos_torneo','partidos_conference'].forEach(function(k){
       resumen.partidos+=(d[k]||[]).length;
       d[k]=[];
     });
@@ -891,21 +891,25 @@ function generarGrupos(eq, opciones, rnd){
 
 /* --------------------------------------------------------------------------
    FÚTBOL FRONTIER (desde la Temporada 4)
-   Preliminar de 6 por sorteo puro → 4 grupos de 5 a una vuelta con calendario
+   Preliminar de un solo partido (2 equipos) → 4 grupos de 5 a una vuelta con calendario
    fijo → cuartos, semifinales y final fijos, sin más sorteos.
 
    Orden en partidos_copa, que importa porque origen_* apunta por posición:
-     0-2   PRELIMINAR
-     3-42  FASE DE GRUPOS (A, B, C, D; 10 por grupo, jornadas 1-5)
-     43-46 CUARTOS DE FINAL, por puesto de grupo (origen_grupo_*)
-     47-48 SEMIFINALES (ganador C1-C2 y ganador C3-C4)
-     49    FINAL
+     0     PRELIMINAR
+     1-40  FASE DE GRUPOS (A, B, C, D; 10 por grupo, jornadas 1-5)
+     41-44 CUARTOS DE FINAL, por puesto de grupo (origen_grupo_*)
+     45-46 SEMIFINALES (ganador C1-C2 y ganador C3-C4)
+     47    FINAL
    Los grupos NO se sortean: salen de config.grupos_copa tal y como se han
    repartido a mano. Los ganadores de la preliminar ocupan allí las plazas
-   «Ganador preliminar 1..3» (1 = primer partido de la preliminar).
+   «Ganador preliminar N» (N = partido N de la preliminar; hoy solo hay 1).
    -------------------------------------------------------------------------- */
 var PLAZA_PRELIMINAR='Ganador preliminar ';
 var LETRAS_FF=['A','B','C','D'];
+/* Equipos que juegan la preliminar. Desde el cambio de formato es un único
+   partido; con 6 volverían los 3 cruces de antes sin tocar nada más. */
+var PRELIM_FF=2;
+function plazasPreliminarFF(){ var o=[]; for(var k=1;k<=PRELIM_FF/2;k++) o.push(PLAZA_PRELIMINAR+k); return o; }
 /* Jornada a jornada, qué números del grupo se enfrentan; descansa el que falta.
    El primero de cada pareja juega en casa. */
 var CALENDARIO_GRUPO_FF=[[[1,2],[3,4]],[[1,3],[2,5]],[[1,4],[3,5]],[[1,5],[2,4]],[[2,3],[4,5]]];
@@ -930,7 +934,7 @@ function erroresGruposFF(gc, preliminar, obligados){
   Object.keys(gc).forEach(function(g){
     if(LETRAS_FF.indexOf(g)<0&&(gc[g]||[]).length) err.push('Sobra el grupo '+g+': Fútbol Frontier juega con los grupos A a D.');
   });
-  [1,2,3].forEach(function(k){ if(!visto[PLAZA_PRELIMINAR+k]) err.push('Falta colocar «'+PLAZA_PRELIMINAR+k+'» en un grupo.'); });
+  plazasPreliminarFF().forEach(function(n){ if(!visto[n]) err.push('Falta colocar «'+n+'» en un grupo.'); });
   (obligados||[]).forEach(function(n){ if(!visto[n]) err.push('"'+n+'" no está en ningún grupo.'); });
   return err;
 }
@@ -954,10 +958,10 @@ function partidosGrupoFF(letra, eqs, origenPrelim){
 function generarFutbolFrontier(preliminar, gc, opciones){
   opciones=opciones||{};
   var avisos=erroresGruposFF(gc, preliminar, opciones.obligados);
-  if(preliminar.length!==6) avisos.unshift('La preliminar necesita 6 equipos y hay '+preliminar.length+'.');
+  if(preliminar.length!==PRELIM_FF) avisos.unshift('La preliminar necesita '+PRELIM_FF+' equipos y hay '+preliminar.length+'.');
   if(avisos.length) return {partidos:[], avisos:avisos};
   var bombo=barajar(preliminar, azar(opciones.semilla)), partidos=[];
-  for(var i=0;i<6;i+=2) partidos.push(nuevoCruce('PRELIMINAR',bombo[i],bombo[i+1]));
+  for(var i=0;i<PRELIM_FF;i+=2) partidos.push(nuevoCruce('PRELIMINAR',bombo[i],bombo[i+1]));
   LETRAS_FF.forEach(function(g){
     partidos=partidos.concat(partidosGrupoFF(g, gc[g], function(k){ return k-1; }));
   });
@@ -1001,6 +1005,114 @@ function sortearSemisTorneo(lista, semilla){
   var b=barajar(q, azar(semilla));
   s.forEach(function(si,n){ lista[si].origen_visitante=b[n]; lista[si].visitante=''; });
   return true;
+}
+
+/* --------------------------------------------------------------------------
+   TEMPORADA 5 — DOS CONFERENCIAS, TRES COMPETICIONES EUROPEAS Y COPA DE 13
+   Una sola división (SUPERLIGA) con `equipo.conferencia` = 'A' | 'B'
+   (A: 7 clubes, B: 6; ida y vuelta dentro de cada una).
+     1.º y 2.º de cada conferencia → Play-off (en partidos_liga, con `fase`)
+     3.º y 4.º                     → Torneo Frontier (partidos_torneo)
+     5.º, 6.º y 7.º de A + 5.º y 6.º de B → Conference Frontier (partidos_conference)
+   Todas las eliminatorias a partido único. Fútbol Frontier: 4 grupos (4-3-3-3)
+   a una vuelta, pasan 2 → cuartos, semis, final.
+   -------------------------------------------------------------------------- */
+var CONFERENCIAS=['A','B'];
+function clasificacionConf(conf, lista){
+  return orderStandings((lista||D.equipos).filter(function(e){ return e.division==='SUPERLIGA'&&!e.archivado&&e.conferencia===conf; }));
+}
+/* Bombos: `lista` ordenada de más a menos fuerte, en tandas de `n` (una por
+   cubo). En cada tanda se sortea quién va a qué cubo; la tanda incompleta
+   del final reparte desde el primer cubo, así que con 13 y 2 cubos sale 7-6. */
+function repartirBombos(lista, n, semilla){
+  var rnd=azar(semilla), cubos=[];
+  for(var i=0;i<n;i++) cubos.push([]);
+  for(var k=0;k<lista.length;k+=n)
+    barajar(lista.slice(k,k+n), rnd).forEach(function(x,i){ cubos[i].push(x); });
+  return cubos;
+}
+function repartirConferencias(lista, semilla){
+  var c=repartirBombos(lista,2,semilla); return {A:c[0], B:c[1]};
+}
+function repartirGruposFF(lista, semilla){
+  var c=repartirBombos(lista,4,semilla), o={};
+  LETRAS_FF.forEach(function(g,i){ o[g]=c[i]; });
+  return o;
+}
+/* Liga de una conferencia: ida y vuelta (7 clubes → 12 partidos cada uno). */
+function generarCalendarioConferencia(nombres, opciones){
+  opciones=opciones||{};
+  return generarCalendario(nombres,{vueltas:2, semilla:opciones.semilla, jornadaInicial:opciones.jornadaInicial});
+}
+/* Cruces entre eliminatorias: `base` es el índice absoluto del primer cruce de
+   la lista de destino, porque origen_* cuenta posiciones dentro de ella. */
+function cruce2(fase, local, visitante, jornada){
+  var p=nuevoCruce(fase,local,visitante); if(jornada) p.jornada=String(jornada); return p;
+}
+function semisYFinal(a, b, c, d, base, jornada){
+  var f=cruce2('FINAL','','',jornada+1);
+  f.origen_local=base; f.origen_visitante=base+1;
+  return [cruce2('SEMIFINALES',a,b,jornada), cruce2('SEMIFINALES',c,d,jornada), f];
+}
+/* Play-off: 1.ºA-2.ºB y 1.ºB-2.ºA. `baseLiga`: partidos_liga.length actual. */
+function generarPlayoffT5(A, B, jornada, baseLiga){
+  if(A.length<2||B.length<2) return [];
+  return semisYFinal(A[0],B[1],B[0],A[1], baseLiga||0, jornada);
+}
+/* Torneo Frontier: 3.ºA-4.ºB y 3.ºB-4.ºA. */
+function generarTorneoT5(A, B, jornada){
+  if(A.length<4||B.length<4) return [];
+  return semisYFinal(A[2],B[3],B[2],A[3], 0, jornada);
+}
+/* Conference Frontier. `equipos`: los 5 clubes (objetos con pts/gf/gc). Se
+   ordenan por puntos, diferencia y goles a favor; luego previa 4.º-5.º,
+   1.º contra su ganador, 2.º-3.º y final. */
+function ordenConference(equipos){
+  return equipos.slice().sort(function(a,b){
+    return (b.pts||0)-(a.pts||0) || ((b.gf||0)-(b.gc||0))-((a.gf||0)-(a.gc||0)) ||
+           (b.gf||0)-(a.gf||0) || a.nombre.localeCompare(b.nombre,'es');
+  });
+}
+function generarConferenceT5(equipos, jornada){
+  if(equipos.length!==5) return [];
+  var o=ordenConference(equipos).map(function(e){ return e.nombre; });
+  var prev=cruce2('RONDA 1 (PREVIA)',o[3],o[4],jornada);
+  var s1=cruce2('SEMIFINALES',o[0],'',jornada+1); s1.origen_visitante=0;
+  var s2=cruce2('SEMIFINALES',o[1],o[2],jornada+1);
+  var f=cruce2('FINAL','','',jornada+2); f.origen_local=1; f.origen_visitante=2;
+  return [prev,s1,s2,f];
+}
+/* Quién va a cada competición según las dos clasificaciones finales. */
+function clasificadosEuropa(A, B){
+  return {playoff:A.slice(0,2).concat(B.slice(0,2)), torneo:A.slice(2,4).concat(B.slice(2,4)),
+          conference:A.slice(4).concat(B.slice(4))};
+}
+/* Fútbol Frontier con 13: grupos de 4-3-3-3 sin preliminar. `gc`: {A:[..],..}. */
+function generarFutbolFrontierT5(gc){
+  var avisos=[], visto={}, total=0;
+  LETRAS_FF.forEach(function(g){
+    var l=gc[g]||[]; total+=l.length;
+    if(l.length<3||l.length>4) avisos.push('El grupo '+g+' tiene '+l.length+' clubes y necesita 3 o 4.');
+    l.forEach(function(n){ if(visto[n]) avisos.push('"'+n+'" está repetido ('+visto[n]+' y '+g+').'); visto[n]=g; });
+  });
+  if(total!==13) avisos.push('Hacen falta 13 clubes en los grupos y hay '+total+'.');
+  if(avisos.length) return {partidos:[], avisos:avisos};
+  var partidos=[];
+  LETRAS_FF.forEach(function(g){
+    generarCalendario(gc[g],{vueltas:1, ordenar:false}).forEach(function(m){
+      var p=nuevoCruce('FASE DE GRUPOS',m.local,m.visitante); p.grupo=g; p.jornada=m.jornada; partidos.push(p);
+    });
+  });
+  var c0=partidos.length;
+  CUARTOS_FF.forEach(function(c){
+    var p=nuevoCruce('CUARTOS DE FINAL','',''); p.origen_grupo_local=c[0]; p.origen_grupo_visitante=c[1]; partidos.push(p);
+  });
+  var s0=partidos.length;
+  [[c0,c0+1],[c0+2,c0+3]].forEach(function(o){
+    var p=nuevoCruce('SEMIFINALES','',''); p.origen_local=o[0]; p.origen_visitante=o[1]; partidos.push(p);
+  });
+  var f=nuevoCruce('FINAL','',''); f.origen_local=s0; f.origen_visitante=s0+1; partidos.push(f);
+  return {partidos:partidos, avisos:[]};
 }
 
 /* --------------------------------------------------------------------------
@@ -1375,7 +1487,7 @@ function normalizar(d){
     (e.jugadores||[]).forEach(function(j){ normalizarJugador(j,reg); });
   });
   (d.agentes_libres||[]).forEach(function(j){ normalizarJugador(j,reg); });
-  [['partidos_liga','Liga'],['partidos_ascenso','Ascenso'],['partidos_copa','Copa'],['partidos_torneo','Torneo']].forEach(function(par){
+  [['partidos_liga','Liga'],['partidos_ascenso','Ascenso'],['partidos_copa','Copa'],['partidos_torneo','Torneo'],['partidos_conference','Conference']].forEach(function(par){
     (d[par[0]]||[]).forEach(function(p,i){
       normalizarPartido(p,reg,par[1]+' #'+(i+1)+' '+(p.local||'?')+'-'+(p.visitante||'?'));
     });
@@ -1417,7 +1529,7 @@ function limpiarCamposSinUso(d){
 /* Las diez claves de primer nivel del archivo real. historial_temporadas lo
    consume la web (Palmarés); agentes_libres, historial y clasificacion_copa
    sólo los usa el gestor, pero son parte del esquema y se preservan. */
-var CLAVES=['config','equipos','partidos_liga','partidos_ascenso','partidos_copa','partidos_torneo',
+var CLAVES=['config','equipos','partidos_liga','partidos_ascenso','partidos_copa','partidos_torneo','partidos_conference',
             'historial','noticias','historial_temporadas','agentes_libres','clasificacion_copa',
             'presidentes','trofeos'];
 /* clasificacion_copa queda fuera de CLAVES_ARRAY: el gestor no la lee ni la
@@ -1461,8 +1573,9 @@ function formatoDefecto(){
   return {
     SUPERLIGA:{vueltas:1, equipos:10, playoff:3, playin:5, torneo:10, descenso:2},
     ASCENSO:  {vueltas:1, equipos:13, ascenso:1, playoff:5},
-    COPA:     {tipo:'futbol_frontier', equipos:23, preliminar:6, grupos:4, equipos_por_grupo:5, clasifican_por_grupo:2, ida_vuelta:false},
-    TORNEO:   {equipos:6}
+    COPA:     {tipo:'futbol_frontier', equipos:21, preliminar:2, grupos:4, equipos_por_grupo:5, clasifican_por_grupo:2, ida_vuelta:false},
+    TORNEO:   {equipos:6},
+    CONFERENCE:{equipos:5}
   };
 }
 
@@ -1521,6 +1634,7 @@ function instantaneaTemporada(d, nombre){
     partidos_ascenso: JSON.parse(JSON.stringify(d.partidos_ascenso)),
     partidos_copa: JSON.parse(JSON.stringify(d.partidos_copa)),
     partidos_torneo: JSON.parse(JSON.stringify(d.partidos_torneo||[])),
+    partidos_conference: JSON.parse(JSON.stringify(d.partidos_conference||[])),
     config: JSON.parse(JSON.stringify(d.config))
   };
 }
@@ -1542,15 +1656,22 @@ var COMPETICIONES=[
   {clave:'SUPERLIGA', nombre:'Superliga Frontier'},
   {clave:'ASCENSO',   nombre:'Ascenso Frontier'},
   {clave:'COPA',      nombre:'Fútbol Frontier'},
-  {clave:'TORNEO',    nombre:'Torneo Frontier'}
+  {clave:'TORNEO',    nombre:'Torneo Frontier'},
+  {clave:'CONFERENCE',nombre:'Conference Frontier'}
 ];
 function campeonDerivado(t, clave){
-  if(clave==='COPA'||clave==='TORNEO'){
-    var fin=((clave==='COPA'?t.partidos_copa:t.partidos_torneo)||[]).filter(function(p){ return p.fase==='FINAL'&&isFin(p); })[0];
+  if(clave==='COPA'||clave==='TORNEO'||clave==='CONFERENCE'){
+    var fin=((clave==='COPA'?t.partidos_copa:clave==='CONFERENCE'?t.partidos_conference:t.partidos_torneo)||[]).filter(function(p){ return p.fase==='FINAL'&&isFin(p); })[0];
     if(!fin) return null;
     var wn=gl(fin)>gv(fin)?fin.local:(gv(fin)>gl(fin)?fin.visitante:winnerOf(fin));
     var ce=(t.equipos||[]).find(function(e){ return e.nombre===wn; });
     return ce ? {e:ce, marcador:fin.local+' '+gl(fin)+'-'+gv(fin)+' '+fin.visitante} : null;
+  }
+  /* Desde la T5 el campeón de la Superliga sale de la FINAL del Play-off. */
+  if(clave==='SUPERLIGA'){
+    var fp=(t.partidos_liga||[]).filter(function(p){ return p.fase==='FINAL'&&isFin(p); })[0];
+    var wp=fp&&winnerOf(fp), ep=wp&&(t.equipos||[]).find(function(e){ return e.nombre===wp; });
+    if(ep) return {e:ep, marcador:fp.local+' '+gl(fp)+'-'+gv(fp)+' '+fp.visitante};
   }
   var e=(t.equipos||[]).filter(function(x){ return x.division===clave; })
     .sort(function(a,b){ return (b.pts||0)-(a.pts||0)||((b.gf-b.gc)-(a.gf-a.gc))||(b.gf-a.gf); })[0];
@@ -1559,7 +1680,7 @@ function campeonDerivado(t, clave){
 /* ¿Hay eliminatorias jugadas en esa división? Entonces el campeón por puntos
    es sospechoso y hay que decirlo en vez de darlo por bueno. */
 function tieneEliminatorias(t, clave){
-  if(clave==='COPA'||clave==='TORNEO') return false;
+  if(clave==='COPA'||clave==='TORNEO'||clave==='CONFERENCE') return false;
   var ms=(clave==='ASCENSO'?t.partidos_ascenso:t.partidos_liga)||[];
   return ms.some(function(p){ return p.fase && isFin(p); });
 }
@@ -1612,10 +1733,10 @@ function validarIntegridad(d){
     if(DIVISIONES.indexOf(e.division)<0) err.push({m:'Equipo "'+(e.nombre||'#'+(i+1))+'" tiene división "'+e.division+'", que no es SUPERLIGA ni ASCENSO.',ir:ir});
   });
 
-  [['partidos_liga','Liga','liga'],['partidos_ascenso','Ascenso','ascenso'],['partidos_copa','Copa','copa'],['partidos_torneo','Torneo','torneo']].forEach(function(par){
+  [['partidos_liga','Liga','liga'],['partidos_ascenso','Ascenso','ascenso'],['partidos_copa','Copa','copa'],['partidos_torneo','Torneo','torneo'],['partidos_conference','Conference','conference']].forEach(function(par){
     (d[par[0]]||[]).forEach(function(p,i){
       var et=par[1]+' #'+(i+1);
-      var ir={v:par[2]==='torneo'?'torneo':'partidos',comp:par[2],idx:i};
+      var ir={v:(par[2]==='torneo'||par[2]==='conference')?par[2]:'partidos',comp:par[2],idx:i};
       /* Un lado vacío es normal si espera a otro cruce (ganador de una ronda
          previa o puesto de un grupo): se escribe solo al decidirse aquél. */
       var lVinc=(p.origen_local!=null&&p.origen_local!=='')||!!p.origen_grupo_local;
@@ -1632,10 +1753,10 @@ function validarIntegridad(d){
   });
 
   /* Fútbol Frontier y Torneo Frontier: mismos cuadros encadenados por índice. */
-  [['partidos_copa','Copa','copa'],['partidos_torneo','Torneo','torneo']].forEach(function(cp){
+  [['partidos_copa','Copa','copa'],['partidos_torneo','Torneo','torneo'],['partidos_conference','Conference','conference']].forEach(function(cp){
   var L=d[cp[0]]||[];
   L.forEach(function(p,i){
-    var ir={v:cp[2]==='torneo'?'torneo':'partidos',comp:cp[2],idx:i};
+    var ir={v:(cp[2]==='torneo'||cp[2]==='conference')?cp[2]:'partidos',comp:cp[2],idx:i};
     ['origen_local','origen_visitante'].forEach(function(k){
       var o=p[k];
       if(o==null||o==='') return;
@@ -1775,8 +1896,13 @@ SFG.core={
   etapasArchivadasAbiertas:etapasArchivadasAbiertas, corregirEtapasArchivadas:corregirEtapasArchivadas,
   generarCalendario:generarCalendario, generarCopa:generarCopa, azar:azar, barajar:barajar,
   materializarCruces:materializarCruces, generarFutbolFrontier:generarFutbolFrontier, erroresGruposFF:erroresGruposFF,
-  partidosGrupoFF:partidosGrupoFF, plazaPreliminar:plazaPreliminar, PLAZA_PRELIMINAR:PLAZA_PRELIMINAR, LETRAS_FF:LETRAS_FF,
-  generarTorneoFrontier:generarTorneoFrontier, sortearSemisTorneo:sortearSemisTorneo,
+  partidosGrupoFF:partidosGrupoFF, plazaPreliminar:plazaPreliminar, PLAZA_PRELIMINAR:PLAZA_PRELIMINAR, PRELIM_FF:PRELIM_FF, plazasPreliminarFF:plazasPreliminarFF, LETRAS_FF:LETRAS_FF,
+  generarTorneoFrontier:generarTorneoFrontier,
+  CONFERENCIAS:CONFERENCIAS, clasificacionConf:clasificacionConf, repartirBombos:repartirBombos,
+  repartirConferencias:repartirConferencias, repartirGruposFF:repartirGruposFF,
+  generarCalendarioConferencia:generarCalendarioConferencia, generarPlayoffT5:generarPlayoffT5,
+  generarTorneoT5:generarTorneoT5, generarConferenceT5:generarConferenceT5, ordenConference:ordenConference,
+  clasificadosEuropa:clasificadosEuropa, generarFutbolFrontierT5:generarFutbolFrontierT5, sortearSemisTorneo:sortearSemisTorneo,
   equipo:equipo, equipoPorId:equipoPorId, pool:pool,
   orderStandings:orderStandings, clasificacion:clasificacion,
   winnerOf:winnerOf, resolveSide:resolveSide,
