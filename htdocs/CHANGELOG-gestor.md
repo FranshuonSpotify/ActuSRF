@@ -1,5 +1,175 @@
 # Changelog del gestor
 
+## 2026-09-28 — Fútbol Frontier: la preliminar es un único partido
+
+La preliminar pasa de 6 equipos (3 partidos) a **2 equipos (1 partido)**:
+con 21 clubes activos, 19 entran directos y el ganador ocupa la única plaza
+«Ganador preliminar 1»; siguen siendo 4 grupos de 5. El sorteo genera 48
+partidos (antes 50): preliminar en el índice 0, grupos 1-40, cuartos 41-44,
+semis 45-46 y final 47. El número vive en `PRELIM_FF` de `gestor/js/core.js`
+(con 6 volvería el formato anterior) y lo leen Sorteos y el reparto de grupos
+de Copa. `formatoDefecto()` pasa a `equipos:21, preliminar:2`; los archivos
+que ya traen `config.formatos.COPA` no se tocan. La web pública no necesitaba
+cambios de lógica (resuelve cualquier número de plazas); solo se actualizó el
+texto de la FAQ en los 10 idiomas (`_fuente/app.js`, `_fuente/faq-dict.js`).
+
+## 2026-09-16 — Penalización de puntos y desempate por partidos jugados
+
+**Penalización.** Campo nuevo opcional `equipos[].penalizacion` (entero ≥ 0,
+puntos quitados por sanción), editable en la ficha del club → Clasificación.
+`pts` sigue siendo lo que lee la web y **ya va descontado**: al cambiar la
+penalización el gestor ajusta `pts` por la diferencia, y `tablaCalculada()`
+parte de `-penalizacion`, así que no aparece como desajuste. Lo mismo hacen
+`recalcularClasificacionDivision()` de `api/discord_update.php` (o el bot
+borraría la sanción al recalcular), la gráfica de evolución y la tendencia
+▲/▼ de `app.js`. Cerrar temporada elimina el campo: la sanción no se arrastra.
+Sin el campo, todo se comporta como antes.
+
+En la tabla pública, junto a los puntos de un equipo sancionado, aparece
+`−N` (en naranja, con el número en texto y el motivo en el `title`, traducido
+con la clave `clas.sancion` de `dict.js`). Mismo marcado en `sancionMarca()`
+de `app.js` y `sf_sancionMarca()` de `cron/render.php`.
+
+**Desempate.** A igualdad de puntos manda ahora tener **menos partidos
+jugados**, antes que la diferencia de goles (antes era el 8.º criterio, justo
+antes del alfabético). Quien ha jugado más ha tenido más ocasiones de marcar.
+Cambiado idéntico en `orderStandings()` de `_fuente/app.js` y `gestor/js/core.js`
+y en `sf_orderStandings()` de `cron/render.php`.
+
+## 2026-09-14 (2) — Resultados abre en la primera jornada sin jugar
+
+**Antes**, `initJornadas()` (`_fuente/app.js`) y su equivalente PHP
+(`cron/render.php`, `sf_renderMatchesLastJornada()`) siempre abrían
+Resultados en la **última** jornada que hubiera en el calendario, jugada o
+no. **Ahora** abren en la **primera jornada con algún partido pendiente**:
+empieza en la 1 y, en cuanto se completa (todos sus partidos
+`FINALIZADO`), Resultados salta solo a la 2, y así sucesivamente. Si ya
+está todo jugado (o no queda ninguna pendiente), se queda en la última,
+que es el comportamiento de siempre. Aplica a Superliga y Ascenso, y por
+construcción también a las eliminatorias de liga (Play-off/Play-in), que
+comparten el mismo campo `jornada` como hueco técnico de continuación. La
+navegación manual (flechas ‹ ›) no cambia: solo se toca el punto de
+partida.
+
+De paso, `sf_renderMatchesLastJornada()` tenía un aviso de PHP
+(`Undefined array key "fase"`) en todo partido de jornada regular, porque
+`$p['fase']` se leía sin `?? ''`. Con `display_errors` activo esto se
+cuela dentro del HTML que la función escribe a fichero; se corrige a
+`!empty($p['fase'])`.
+
+Tests nuevos: `_fuente/test-jornada-defecto.js` (jsdom, contra el
+`shell.html`/`app.js` reales) y `cron/test_jornada_defecto.php` — 4
+casos cada uno (jornada 1 sin jugar, completada, a medias, todo jugado).
+
+## 2026-09-14 — Temporada 4: Fútbol Frontier, Torneo Frontier y play-offs nuevos
+
+Formato de la Temporada 4, ajustado a los equipos activos del archivo
+(10 en Superliga y 13 en Ascenso, 23 en total).
+
+**Superliga.** Play Off 1.º-3.º, Play In 4.º-5.º (desaparece el partido por
+el Play In), semifinales 1.º-ganador del Play In y 2.º-3.º, y final. Del 6.º
+al 10.º juegan el Torneo Frontier. Descienden 2. En la tabla manda el color de
+descenso sobre el de Torneo: con 10 equipos el 9.º y el 10.º están en las dos.
+
+**Ascenso.** Sube directo el 1.º. Play-off 2.º-5.º y 3.º-4.º, final, y el
+ganador sube. La web pinta ahora el cuadro de play-off también en Ascenso.
+
+**Fútbol Frontier** (antes «Copa Fútbol Frontier»). `partidos_copa` usa las
+fases PRELIMINAR, FASE DE GRUPOS, CUARTOS DE FINAL, SEMIFINALES y FINAL. Los 50
+partidos se generan de una vez desde Sorteos y en un orden fijo, porque
+`origen_*` apunta por índice. El único sorteo es la preliminar; los grupos se
+hacen **a mano** en Copa (se quita el botón «Repartir», decisión de la liga),
+con tres plazas «Ganador preliminar N» que se arrastran como un club más. El
+orden dentro del grupo es su número del 1 al 5 y fija el calendario de 5
+jornadas (`jornada` 1-5 en los partidos de grupo). Campo nuevo
+`origen_grupo_local`/`origen_grupo_visitante` ("1A", "2C") para los cuartos
+fijos. Desempate de grupo: puntos, diferencia, goles a favor y nombre, el mismo
+en `app.js`, `cron/render.php`, `core.js` y el endpoint del bot.
+
+**Torneo Frontier.** Clave nueva `partidos_torneo`, aditiva: la web, el
+renderizador PHP y el endpoint la tratan como vacía si no existe. Cuartos por
+sorteo entre 8.º, 9.º y 10.º de Primera y 1.º de Segunda; el 6.º y el 7.º
+esperan en semifinales, y su rival sale de un segundo sorteo («Sortear
+semifinales» en Sorteos, una vez jugados los cuartos). Tiene su sección en la
+web, en Resultados, en Goleadores, en el palmarés (`badge-torneo`,
+`trofeos.TORNEO`) y su pestaña en el gestor.
+
+**Los cruces encadenados llevan escrito su equipo.** Esto matiza una decisión
+anterior: `resolveSide()` sigue sin escribir y sigue siendo la verdad, pero
+`materializarCruces()` escribe en `local`/`visitante` el equipo en cuanto se
+decide, y lo borra si deja de estarlo (un resultado corregido). Motivo: el bot
+de Discord, que no se puede modificar, localiza los partidos por nombre, y un
+semifinalista que solo existe como «ganador del #45» era un partido imposible
+de reportar. Lo hacen igual el gestor (en cada cambio y al guardar) y
+`api/discord_update.php` (antes de buscar y después de guardar). Los play-offs
+de Superliga y Ascenso también se encadenan ya con `origen_*`.
+
+**Bot (`api/discord_update.php`).**
+- Además de SUPERLIGA/ASCENSO/COPA reconoce TORNEO, «Fútbol Frontier»,
+  Primera y Segunda.
+- Si el partido no casa por jornada, fase o grupo, acepta el único partido
+  pendiente entre esos dos equipos: primero en la competición indicada y
+  después en todas. Así funcionan las fases nuevas y los partidos del Torneo
+  reportados como COPA. Con más de un candidato responde 404 en vez de adivinar.
+- Las eliminatorias de liga ya no suman puntos a la clasificación; antes sí
+  contaban.
+- Los goles del Torneo cuentan en las estadísticas de jugador.
+- `normalizarTexto()` quita las marcas que deja `iconv` ("'a") y recorta los
+  espacios: con el iconv de XAMPP, «Águila» no casaba con «Aguila».
+- Penaltis: el bot no los envía. Un empate en eliminatoria se queda sin
+  ganador hasta anotar la tanda en el gestor; el siguiente reporte (o guardado)
+  ya escribe el cruce siguiente.
+
+**Sin tocar por los permisos del repo.**
+- `_fuente/styles.css`: el CSS nuevo (color del Torneo y logos de competición)
+  va en un `<style>` de `_fuente/shell.html`.
+- `datos_oficiales.json`: su `config.formatos` sigue con el formato viejo, y el
+  gestor avisa en Datos y en Configuración hasta que se cambie ahí.
+
+**Logos.** Las secciones de Fútbol Frontier y Torneo Frontier van sin logo.
+`assets/ff-icono.png`, que la web no usa, se sustituye por el icono nuevo y
+se añade `assets/tf-icono.png`.
+
+**Ajustes tras la primera revisión.**
+- El Torneo Frontier no se marca en la clasificación ni en su leyenda.
+- El Play-off de ascenso lleva un azul más claro (`.z-pa`, `#9DBDFF`) que el
+  del ascenso directo.
+- Grafía única en toda la web y el gestor: «Play-off» y «Play-in».
+- El Torneo sí tiene pestaña en la barra superior.
+- **Web cortada por la derecha en móviles estrechos (arreglo de un fallo que
+  ya existía).** Por debajo de ~370px la página era más ancha que la pantalla:
+  `.matches` pedía `minmax(330px,1fr)` y `.foot-grid` dos columnas `1fr` que no
+  encogen por debajo de su contenido. `body{overflow-x:clip}` lo tapaba en
+  Chrome, pero en navegadores sin `clip` (Safari de iOS anterior a la 16) la web
+  se desplazaba de lado. Se corrige en el `<style>` de `shell.html` con
+  `minmax(min(330px,100%),1fr)` y `repeat(2,minmax(0,1fr))`.
+- **Portada: 4 competiciones.** Contador del hero, ficha de la Temporada 4,
+  descripciones del JSON-LD y `faq.a1`/`a2`/`a5` de `i18n.js` en los 10
+  idiomas. Las temporadas 2 y 3 siguen en 3: eran tres entonces.
+- **Traducciones de lo nuevo.** Los nombres de Fútbol Frontier y Torneo
+  Frontier en avisos y FAQ usan en cada idioma el mismo nombre que el título
+  de su sección (antes: título «Frontier Tournament» y aviso «Torneo
+  Frontier»). Claves nuevas `fase.grupos` (salía «FASE DE GRUPOS» sin
+  traducir), `br.grupo1`/`br.grupo2` (las plazas pendientes salían «2.º Group
+  C» con el ordinal español).
+- **Rendimiento.**
+  - La nav fija y la barra de pestañas pierden el `backdrop-filter:blur`, que
+    se recalculaba en cada fotograma de scroll; sobre fondo negro, un negro
+    casi opaco se ve igual.
+  - `renderAll()` pinta por grupos en tareas separadas en vez de todo
+    seguido, para no bloquear el hilo varios cientos de milisegundos justo
+    cuando arrancan las animaciones de entrada. `prerender.js` espera a
+    `window.__renderListo` en vez de a dos vueltas de `setTimeout`.
+- **FAQ: pregunta larga del formato traducida.** «¿Cómo funciona el formato
+  completo…?» no tenía clave en `faq-dict.js` y en los otros 9 idiomas la
+  pasaba el traductor automático («Frontier Super League»). Ahora son
+  `faq.q3.9`/`faq.a3.9`, escritas a mano con el formato de la Temporada 4.
+
+**Pendiente, ajeno a este cambio.** `gestor/test-core.js` apunta a
+`Gestor/datos_oficiales.json` (una carpeta por encima de `htdocs/`) y, aun
+copiado a su sitio, falla en «esperaba decenas de partidos con textos
+derivados» porque la Temporada 4 todavía no tiene partidos.
+
 ## 2026-09-13 — Escudos de Fandom sin proxy
 
 **Los escudos de `static.wikia.nocookie.net` se cargan directos.** Fandom
@@ -346,3 +516,92 @@ saliendo de verdad a la red y verifica que la bio del fundador, la cronología y
 las reseñas acaban traducidas, y que la caché no guarda originales sin traducir.
 Si no hay conexión, avisa y no falla: prueba el camino del código, no que
 Google esté disponible.
+
+## Supertécnicas: no se traducen si ya están en el idioma de la web
+
+El traductor (`sl=auto`) ya devolvía el idioma detectado de cada texto, pero se
+ignoraba: una supertécnica escrita en francés con la web en francés pasaba por
+una "traducción" fr→fr que cambiaba mayúsculas o reescribía palabras.
+`_sfATTextos()` compara ahora el idioma detectado con el de la web y, si
+coinciden, devuelve el original intacto; si no, la traducción. Vale para
+nombre y descripción de supertécnica y para cualquier otro texto que pase por
+el traductor, en los diez idiomas. `SF_CACHE_V` sube a `v4` para tirar las
+entradas de caché que guardaban esas reescrituras.
+
+**Comprobación:** `node _fuente/test-idioma-origen.js` (sin red).
+
+**Ampliación — idioma detectado por equipo.** Detectar el idioma de cada
+nombre suelto no basta: son demasiado cortos. "Grandius" (Mark Evans) salía
+como latín y se "traducía" a "Más grande"; "Mano Celestial", como inglés. Ahora
+la ficha de jugador junta todas las técnicas del equipo (las escribe su
+presidente) y detecta el idioma una vez (`sfDetectarIdioma()`, en caché). Con
+ese origen, `sfATApply(el, texto, true, origen)` no toca el texto si coincide
+con el idioma de la web y, si no, traduce con `sl=<origen>` en vez de `sl=auto`.
+Si la detección falla, se vuelve a la detección suelta de antes. Comprobado con
+los 13 equipos: todos salen `es` salvo Academia IA (`en`), que es correcto.
+
+## Historial de clubes: división real y temporada en curso
+
+- **División.** El campo `division` de cada etapa del historial es la del día
+  del fichaje y no se actualiza, así que un jugador que subió con su club
+  (Raleigh Greenstreet, Zanark Domain) seguía saliendo en "Ascenso Frontier".
+  Ahora la etapa abierta muestra la división actual del club, y la cerrada la
+  del último snapshot de `historial_temporadas` en que jugó ahí
+  (`divisionEnClub()`). El campo del JSON queda solo como último recurso.
+- **Temporada en curso.** La etapa abierta suma la temporada actual
+  (`config.temporada`) aunque no haya terminado, siempre que el club ya haya
+  jugado algún partido en ella. Greenstreet pasa de "Temporada 2 - 3 · 2" a
+  "Temporada 2 - 4 · 3". Una etapa cerrada sigue terminando en la última
+  temporada archivada en que jugó: quien se fue este año sin llegar a jugar no
+  suma la actual. De las 44 salidas de la Temporada 4, ninguna marcó con su
+  ex-club, y no hay alineaciones por jugador (`pj=0` en todo el JSON) para
+  afinar más.
+
+## URLs limpias: sin .html ni .php
+
+`.htaccess` redirige con 301 cualquier GET a `x.html`/`x.php` a `x`, y
+`index.html`/`index.php` a su carpeta (la portada queda en
+`superligafrontier.es/`). `/fr.html` y `/fr` van a `/?lang=fr`, que es la URL
+que ya declaran hreflang y sitemap. Por dentro, `/terminos` sirve
+`terminos.html` y `/supertecnicas/registro` sirve `registro.php`.
+
+- Las redirecciones miran `THE_REQUEST` para no entrar en bucle con la
+  reescritura interna, y solo actúan en GET: un 301 a un POST pierde el
+  formulario, así que los `action="guardar.php"` siguen igual.
+- Se quedan fuera `api/`, `cron/`, `config/`, `api_*.php`, `test_*.php` y el
+  fichero de verificación de Google: los llaman programas que no tienen por
+  qué seguir una redirección.
+- `Options -MultiViews` para que Apache no negocie `/terminos` por su cuenta.
+- Enlaces, canonical, hreflang y sitemap de `terminos` sin `.html`; los de
+  `404.html` a `/`.
+- Probado con un Apache 2.4 local sobre esta carpeta: 28 casos (portada,
+  idiomas, términos, 404, supertécnicas GET/POST, dashboard, gestor, API,
+  cron, verificación de Google).
+
+**Ampliación — primera temporada en un club.** El historial de un jugador solo
+gana una entrada con un traspaso, así que quien está en su primera temporada
+en la liga (118 jugadores al empezar la Temporada 4) lo tenía vacío y la ficha
+no enseñaba ningún club. Si el historial no incluye el club actual, la ficha
+añade una etapa abierta en él, con el mismo cálculo que las demás: Jude Gordon
+(Brain) sale como "Temporada 4 · 1 temporada · Ascenso Frontier". El JSON no
+se toca.
+
+## Temporada 5: 13 clubes, dos conferencias
+
+- **T4 cerrada** en `historial_temporadas` con campeones apuntados a mano:
+  Superliga y Fútbol Frontier, Instituto Stormridge (2-1 a Zanark Domain);
+  Torneo Frontier, Alpino (Colegio Poderosa Fe 1-2). El campeón de Ascenso
+  queda "por puntos" (Academia Alia). Copia previa: `_respaldo_datos_T4_antes_de_cerrar.json`.
+  Temporada 5, jornada 1, calendario vacío, `config.formatos` con el nuevo formato.
+- **Modelo:** una sola división `SUPERLIGA` con `equipo.conferencia` = `A`|`B`.
+  Play-off en `partidos_liga` (con `fase`), Torneo en `partidos_torneo`,
+  Conference Frontier en `partidos_conference` (clave nueva, opcional).
+- **core.js:** bombos (`repartirConferencias`, `repartirGruposFF`), calendarios por
+  conferencia (12 y 10 partidos), `generarPlayoffT5`, `generarTorneoT5`,
+  `generarConferenceT5`, `generarFutbolFrontierT5` (4-3-3-3). Test: `node gestor/test-t5.js`.
+- **Gestor:** campo Conferencia en el club, pestaña Conference, bloque «Temporada 5»
+  en Sorteos (elegir 13 → bombos → calendarios → Europa → grupos de Copa).
+- **Web:** pestañas Conferencia A/B, sección Conference Frontier, Resultados y
+  Goleadores sin Ascenso; `cron/render.php` al día. `app.js` se toca por necesidad.
+- **Logos:** nuevos SF/AF/FF/TF en `assets/`. Conference Frontier sin logo (morado provisional).
+- Pendiente: lista de los 13 clubes y su reparto; archivar los sobrantes.

@@ -12,7 +12,7 @@ require('./js/core.js');
 const C = global.window.SFG.core;
 const setD = global.window.SFG.setD;
 
-const RAIZ = path.join(__dirname, '..', '..');
+const RAIZ = path.join(__dirname, '..');
 const d = JSON.parse(fs.readFileSync(path.join(RAIZ, 'datos_oficiales.json'), 'utf8'));
 C.completarEsquema(d);
 setD(d);

@@ -11,7 +11,7 @@ declare(strict_types=1);
    para quien retome esto): no traduce etiquetas ni traslitera nombres de
    equipo/jugador a otros alfabetos (ja/ko/bg/sr) — esos idiomas mostrarán el
    nombre en su forma original hasta el próximo "npm run build" en local. No
-   toca el cuadro de Play Off ni la sección de noticias/equipos/plantillas.
+   toca el cuadro de Play-off ni la sección de noticias/equipos/plantillas.
    El fichero HTML de entrada ya tiene TODA la maquetación y las etiquetas
    traducidas de la última vez que build.js corrió en local: aquí solo se
    reemplaza el contenido de las tablas de datos, con DOMDocument, sin tocar
@@ -68,10 +68,20 @@ function sf_divIcon(?array $e): string {
 
 /* ---------------------------- Clasificación ---------------------------- */
 
+// Marca de puntos quitados por sanción, igual que sancionMarca() de app.js.
+function sf_sancionMarca(array $e): string {
+    $n = (int)($e['penalizacion'] ?? 0);
+    if ($n <= 0) return '';
+    return ' <abbr title="'.sf_esc('Sanción: '.$n.' puntos menos').'" '
+        .'style="font-size:.6875rem;font-weight:500;color:var(--accent);text-decoration:none;white-space:nowrap;cursor:help">−'.$n.'</abbr>';
+}
+
 function sf_orderStandings(array $list): array {
     usort($list, function (array $a, array $b): int {
         $pa = (int)($a['pts'] ?? 0); $pb = (int)($b['pts'] ?? 0);
         if ($pb !== $pa) return $pb <=> $pa;
+        // A igualdad de puntos, más arriba quien ha jugado menos (igual que app.js).
+        if ((int)($a['pj'] ?? 0) !== (int)($b['pj'] ?? 0)) return (int)($a['pj'] ?? 0) <=> (int)($b['pj'] ?? 0);
         $dA = (int)($a['gf'] ?? 0) - (int)($a['gc'] ?? 0);
         $dB = (int)($b['gf'] ?? 0) - (int)($b['gc'] ?? 0);
         if ($dB !== $dA) return $dB <=> $dA;
@@ -104,8 +114,14 @@ function sf_formOf(array $matches, string $division, string $name, int $n): arra
    tendencia (▲/▼) respecto a la jornada anterior -- se deja el punto neutro
    "·", que es el estado por defecto y no rompe nada visualmente. */
 function sf_renderClasBody(array $equipos, array $partidosLiga, string $div): string {
-    $matches = $div === 'SUPERLIGA' ? $partidosLiga['liga'] : $partidosLiga['ascenso'];
-    $list = array_values(array_filter($equipos, fn($e) => ($e['division'] ?? '') === $div && empty($e['archivado'])));
+    // Desde la T5, 'CONF_A' / 'CONF_B' son las conferencias de la Superliga.
+    $esConf = str_starts_with($div, 'CONF_');
+    $matches = ($div === 'SUPERLIGA' || $esConf) ? $partidosLiga['liga'] : $partidosLiga['ascenso'];
+    // Sin ningún club con conferencia asignada, todos salen en la A (igual que app.js).
+    $hayConf = (bool)array_filter($equipos, fn($e) => !empty($e['conferencia']));
+    $list = array_values(array_filter($equipos, fn($e) => empty($e['archivado']) && ($esConf
+        ? ($hayConf ? (($e['division'] ?? '') === 'SUPERLIGA' && ($e['conferencia'] ?? '') === substr($div, 5)) : $div === 'CONF_A')
+        : ($e['division'] ?? '') === $div)));
     $ord = sf_orderStandings($list);
     $total = count($ord);
     $h = '';
@@ -113,9 +129,12 @@ function sf_renderClasBody(array $equipos, array $partidosLiga, string $div): st
         $pos = $i + 1;
         $dg = (int)($e['gf'] ?? 0) - (int)($e['gc'] ?? 0);
         $z = '';
-        if ($div === 'SUPERLIGA') {
-            if ($pos <= 3) $z = 'z-po'; elseif ($pos === 4) $z = 'z-pi'; elseif ($pos <= 6) $z = 'z-pp'; elseif ($pos > $total - 3) $z = 'z-desc';
-        } elseif ($pos <= 3) $z = 'z-asc';
+        if ($esConf) {
+            $z = $pos <= 2 ? 'z-po' : ($pos <= 4 ? 'z-tf' : 'z-cf');
+        } elseif ($div === 'SUPERLIGA') {
+            // Temporada 4, igual que renderClas() de app.js.
+            if ($pos > 5 && $pos > $total - 2) $z = 'z-desc'; elseif ($pos <= 3) $z = 'z-po'; elseif ($pos <= 5) $z = 'z-pi';
+        } elseif ($pos === 1) $z = 'z-asc'; elseif ($pos <= 5) $z = 'z-pa';
         $form = sf_formOf($matches, $div, (string)($e['nombre'] ?? ''), 5);
         $formHtml = implode('', array_map(fn($r) => '<i class="f-'.$r.'"></i>', $form));
         $h .= '<tr data-team="'.sf_esc($e['id'] ?? '').'">'
@@ -125,7 +144,7 @@ function sf_renderClasBody(array $equipos, array $partidosLiga, string $div): st
             .'<td class="mono hide-sm">'.(int)($e['g'] ?? 0).'</td><td class="mono hide-sm">'.(int)($e['e'] ?? 0).'</td><td class="mono hide-sm">'.(int)($e['p'] ?? 0).'</td>'
             .'<td class="mono hide-sm">'.(int)($e['gf'] ?? 0).'</td><td class="mono hide-sm">'.(int)($e['gc'] ?? 0).'</td>'
             .'<td class="mono hide-xs">'.($dg > 0 ? '+' : '').$dg.'</td>'
-            .'<td class="pts">'.(int)($e['pts'] ?? 0).'</td>'
+            .'<td class="pts">'.(int)($e['pts'] ?? 0).sf_sancionMarca($e).'</td>'
             .'<td class="hide-sm"><span class="frm">'.$formHtml.'</span></td>'
             .'</tr>';
     }
@@ -134,14 +153,23 @@ function sf_renderClasBody(array $equipos, array $partidosLiga, string $div): st
 
 /* ---------------------------- Resultados ---------------------------- */
 
-/* HTML de #matches para la última jornada de Liga (vista por defecto de
-   Resultados) y el texto de #j-label a juego. */
+/* HTML de #matches para la jornada de Liga que toca ver por defecto en
+   Resultados (la primera con algún partido sin jugar; si ya está todo
+   jugado, la última — igual que initJornadas() de app.js) y el texto de
+   #j-label a juego. El nombre de la función es historico (antes era
+   siempre la última), no se renombra para no tocar la firma. */
 function sf_renderMatchesLastJornada(array $partidosLiga, array $equiposPorNombre): array {
     $pool = $partidosLiga;
     $jornadas = array_values(array_unique(array_filter(array_map(fn($p) => $p['jornada'] ?? null, $pool), fn($j) => $j !== null && $j !== '')));
     sort($jornadas, SORT_NUMERIC);
     if (!$jornadas) return ['<p class="muted">Sin partidos en esta vista.</p>', 'Jornada ·'];
-    $j = end($jornadas);
+    $j = null;
+    foreach ($jornadas as $cand) {
+        $pendiente = false;
+        foreach ($pool as $p) { if (($p['jornada'] ?? null) === $cand && !sf_isFin($p)) { $pendiente = true; break; } }
+        if ($pendiente) { $j = $cand; break; }
+    }
+    if ($j === null) $j = end($jornadas);
     $list = array_values(array_filter($pool, fn($p) => ($p['jornada'] ?? null) === $j));
     $esElim = count($list) > 0 && count(array_filter($list, fn($p) => !empty($p['fase']))) === count($list);
     $label = $esElim ? ($list[0]['fase'] ?? '') : ('Jornada '.$j);
@@ -164,7 +192,7 @@ function sf_renderMatchesLastJornada(array $partidosLiga, array $equiposPorNombr
             .'<div class="match-top"><span class="badge badge-superliga">Superliga Frontier</span>'.($pen ? '<span class="match-vs">VS</span>' : '').'</div>'
             .$row($tLocal, (string)($p['local'] ?? ''), $a, !$pen && $a < $b)
             .$row($tVisitante, (string)($p['visitante'] ?? ''), $b, !$pen && $b < $a)
-            .'<div class="match-foot"><span data-no-tr>'.($p['fase'] ? sf_esc($p['fase']) : ('Jornada '.sf_esc((string)($p['jornada'] ?? '')))).'</span><span>'.($pen ? 'Pendiente' : 'Finalizado').'</span></div>'
+            .'<div class="match-foot"><span data-no-tr>'.(!empty($p['fase']) ? sf_esc((string)$p['fase']) : ('Jornada '.sf_esc((string)($p['jornada'] ?? '')))).'</span><span>'.($pen ? 'Pendiente' : 'Finalizado').'</span></div>'
             .'</article>';
     }, $list));
     return [$html, $label];
@@ -186,7 +214,11 @@ function sf_winnerOf(array $p): ?string {
 function sf_resolveSide(array $p, string $side, array $partidosCopa): array {
     $ok = $side === 'local' ? 'origen_local' : 'origen_visitante';
     $idx = $p[$ok] ?? null;
-    if ($idx !== null && isset($partidosCopa[$idx])) {
+    // origen_grupo_* ("1A"): puesto de grupo de Fútbol Frontier aún sin decidir.
+    if (empty($p[$side]) && preg_match('/^(\d+)([A-Z])$/', strtoupper((string)($p['origen_grupo_'.$side] ?? '')), $g)) {
+        return ['n' => $g[1].'.º Grupo '.$g[2], 'pend' => true];
+    }
+    if ($idx !== null && $idx !== '' && isset($partidosCopa[$idx])) {
         $f = $partidosCopa[$idx];
         $w = sf_winnerOf($f);
         if ($w) return ['n' => $w, 'pend' => false];
@@ -195,13 +227,14 @@ function sf_resolveSide(array $p, string $side, array $partidosCopa): array {
     return ['n' => $p[$side] ?? '', 'pend' => false];
 }
 
-const SF_FASES = ['RONDA 1 (PREVIA)', 'RONDA 2', 'CUARTOS DE FINAL', 'SEMIFINALES', 'FINAL'];
+const SF_FASES = ['PRELIMINAR', 'RONDA 1 (PREVIA)', 'RONDA 2', 'CUARTOS DE FINAL', 'SEMIFINALES', 'FINAL'];
 const SF_FASE_LABEL = [
-    'RONDA 1 (PREVIA)' => 'Ronda 1 (previa)', 'RONDA 2' => 'Ronda 2', 'CUARTOS DE FINAL' => 'Cuartos de final',
+    'PRELIMINAR' => 'Preliminar', 'RONDA 1 (PREVIA)' => 'Ronda 1 (previa)', 'RONDA 2' => 'Ronda 2', 'CUARTOS DE FINAL' => 'Cuartos de final',
     'SEMIFINALES' => 'Semifinales', 'FINAL' => 'Final',
 ];
 
-function sf_renderCopa(array $partidosCopa, array $equiposPorNombre): string {
+// También pinta el Torneo Frontier: misma forma de cuadro, otra lista.
+function sf_renderCopa(array $partidosCopa, array $equiposPorNombre, string $comp = 'copa', string $vacio = 'La Copa todavía no tiene cruces publicados.'): string {
     $h = '';
     foreach (SF_FASES as $f) {
         $ms = array_values(array_filter($partidosCopa, fn($p) => ($p['fase'] ?? '') === $f));
@@ -219,11 +252,11 @@ function sf_renderCopa(array $partidosCopa, array $equiposPorNombre): string {
                 $win = $fin && $w === $name;
                 return '<div class="br-side '.($fin ? ($win ? 'br-win' : 'br-lose') : '').'">'.sf_divIcon($t).sf_crest($t).'<span class="nm">'.sf_esc($info['n']).'</span>'.($fin ? '<span class="sc">'.$score.'</span>' : '').'</div>';
             };
-            $h .= '<div class="br-match" data-comp="copa" data-idx="'.$i.'">'.$side($L, sf_gl($p), $p['local'] ?? null).$side($V, sf_gv($p), $p['visitante'] ?? null).'</div>';
+            $h .= '<div class="br-match" data-comp="'.$comp.'" data-idx="'.$i.'">'.$side($L, sf_gl($p), $p['local'] ?? null).$side($V, sf_gv($p), $p['visitante'] ?? null).'</div>';
         }
         $h .= '</div>';
     }
-    return $h !== '' ? $h : '<p class="muted">La Copa todavía no tiene cruces publicados.</p>';
+    return $h !== '' ? $h : '<p class="muted">'.sf_esc($vacio).'</p>';
 }
 
 function sf_renderGruposCopa(array $partidosCopa, array $equiposPorNombre): string {
@@ -236,16 +269,20 @@ function sf_renderGruposCopa(array $partidosCopa, array $equiposPorNombre): stri
     foreach ($by as $k => $ms) {
         $t = [];
         foreach ($ms as $p) {
-            foreach ([$p['local'] ?? '', $p['visitante'] ?? ''] as $n) if (!isset($t[$n])) $t[$n] = ['n' => $n, 'pts' => 0, 'gf' => 0, 'gc' => 0];
+            // La plaza de un ganador de la preliminar sin decidir es una fila más.
+            $l = (string)sf_resolveSide($p, 'local', $partidosCopa)['n'];
+            $v = (string)sf_resolveSide($p, 'visitante', $partidosCopa)['n'];
+            foreach ([$l, $v] as $n) if (!isset($t[$n])) $t[$n] = ['n' => $n, 'pts' => 0, 'gf' => 0, 'gc' => 0];
             if (!sf_isFin($p)) continue;
             $a = sf_gl($p); $b = sf_gv($p);
-            $t[$p['local']]['gf'] += $a; $t[$p['local']]['gc'] += $b;
-            $t[$p['visitante']]['gf'] += $b; $t[$p['visitante']]['gc'] += $a;
-            if ($a > $b) $t[$p['local']]['pts'] += 3; elseif ($b > $a) $t[$p['visitante']]['pts'] += 3;
-            else { $t[$p['local']]['pts']++; $t[$p['visitante']]['pts']++; }
+            $t[$l]['gf'] += $a; $t[$l]['gc'] += $b;
+            $t[$v]['gf'] += $b; $t[$v]['gc'] += $a;
+            if ($a > $b) $t[$l]['pts'] += 3; elseif ($b > $a) $t[$v]['pts'] += 3;
+            else { $t[$l]['pts']++; $t[$v]['pts']++; }
         }
         $rows = array_values($t);
-        usort($rows, fn($a, $b) => $b['pts'] !== $a['pts'] ? $b['pts'] <=> $a['pts'] : ($b['gf'] - $b['gc']) <=> ($a['gf'] - $a['gc']));
+        // Mismo orden que app.js y api/discord_update.php: puntos, diferencia, GF y nombre.
+        usort($rows, fn($a, $b) => ([$b['pts'], $b['gf'] - $b['gc'], $b['gf']] <=> [$a['pts'], $a['gf'] - $a['gc'], $a['gf']]) ?: strcmp((string)$a['n'], (string)$b['n']));
         $out .= '<div class="card group"><h4>Grupo '.sf_esc((string)$k).'</h4>'.implode('', array_map(function ($r, $i) use ($equiposPorNombre) {
             $t = $equiposPorNombre[$r['n']] ?? null;
             return '<div class="group-row '.($i < 2 ? 'group-q' : '').'">'.sf_crest($t).'<span class="nm">'.sf_esc($r['n']).'</span><span class="p">'.$r['pts'].'</span></div>';
@@ -410,11 +447,13 @@ function sf_actualizarTablas(string $path, array $datos): bool {
     $partidosCopa = $datos['partidos_copa'] ?? [];
 
     $cambiado = false;
-    $cambiado = sf_setInnerHtmlById($html, 'tbody-clas', sf_renderClasBody($equipos, ['liga' => $partidosLiga, 'ascenso' => $datos['partidos_ascenso'] ?? []], 'SUPERLIGA')) || $cambiado;
+    $cambiado = sf_setInnerHtmlById($html, 'tbody-clas', sf_renderClasBody($equipos, ['liga' => $partidosLiga, 'ascenso' => $datos['partidos_ascenso'] ?? []], 'CONF_A')) || $cambiado;
     [$matchesHtml, $jLabel] = sf_renderMatchesLastJornada($partidosLiga, $equiposPorNombre);
     $cambiado = sf_setInnerHtmlById($html, 'matches', $matchesHtml) || $cambiado;
     $cambiado = sf_setInnerHtmlById($html, 'scorers', sf_renderScorers($equipos, $partidosLiga)) || $cambiado;
     $cambiado = sf_setInnerHtmlById($html, 'bracket-copa', sf_renderCopa($partidosCopa, $equiposPorNombre)) || $cambiado;
+    $cambiado = sf_setInnerHtmlById($html, 'bracket-torneo', sf_renderCopa($datos['partidos_torneo'] ?? [], $equiposPorNombre, 'torneo', 'El Torneo Frontier todavía no tiene cruces publicados.')) || $cambiado;
+    $cambiado = sf_setInnerHtmlById($html, 'bracket-conference', sf_renderCopa($datos['partidos_conference'] ?? [], $equiposPorNombre, 'conference', 'La Conference Frontier todavía no tiene cruces publicados.')) || $cambiado;
     sf_setInnerHtmlById($html, 'groups-copa', sf_renderGruposCopa($partidosCopa, $equiposPorNombre));
     if ($cambiado) sf_actualizarDateModified($html);
 

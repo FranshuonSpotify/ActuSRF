@@ -21,12 +21,12 @@ var edit = null;                       // {comp, idx, ev} mientras el editor est
 var TODAS = '*';                       // valor del selector para «todas las jornadas»
 
 function d(){ return SFG.d(); }
-function lista(comp){ return comp==='ascenso'?d().partidos_ascenso:comp==='copa'?d().partidos_copa:comp==='torneo'?d().partidos_torneo:d().partidos_liga; }
+function lista(comp){ return comp==='ascenso'?d().partidos_ascenso:comp==='copa'?d().partidos_copa:comp==='torneo'?d().partidos_torneo:comp==='conference'?d().partidos_conference:d().partidos_liga; }
 /* La vista de cuadro sirve a Fútbol Frontier ('copa') y al Torneo Frontier
    ('torneo'): misma tabla y mismo cuadro, cada una con su lista. */
 var copaComp = 'copa';
 function cl(){ return lista(copaComp); }
-function esCopa(comp){ return comp==='copa' || comp==='torneo'; }
+function esCopa(comp){ return comp==='copa' || comp==='torneo' || comp==='conference'; }
 
 /* Jornadas presentes en una competición, en orden numérico. */
 function jornadas(comp){
@@ -383,13 +383,13 @@ function refrescarBarra(){
    COPA
    -------------------------------------------------------------------------- */
 function pintarCopa(el){
-  var ms = cl(), esTorneo = copaComp==='torneo';
+  var ms = cl(), esTorneo = copaComp==='torneo' || copaComp==='conference';
   var fases = C.FASES_TODAS.filter(function(f){ return ms.some(function(p){ return p.fase===f; }); });
   var otras = Array.from(new Set(ms.map(function(p){ return p.fase; })
     .filter(function(f){ return f && C.FASES_TODAS.indexOf(f)<0; })));
 
   el.innerHTML =
-    U.cabecera(esTorneo?'Torneo Frontier':'Fútbol Frontier',ms.length+' cruces · las rondas se encadenan solas por el ganador de la anterior',
+    U.cabecera(copaComp==='conference'?'Conference Frontier':esTorneo?'Torneo Frontier':'Fútbol Frontier',ms.length+' cruces · las rondas se encadenan solas por el ganador de la anterior',
       '<button class="btn btn-primary btn-sm" data-a="copa:nuevo"><i class="ph-bold ph-plus"></i> Añadir cruce</button>')+
     '<div class="g-filtros">'+
       '<select class="inp inp-sm" style="width:auto" data-c="copa:fase">'+
@@ -421,7 +421,7 @@ function bloqueGrupos(){
   Object.keys(gc).forEach(function(g){ (gc[g]||[]).forEach(function(n){ asignados[n] = g; }); });
   /* Las plazas de los ganadores de la preliminar se colocan igual que un club. */
   var sinAsignar = D.equipos.filter(function(e){ return !e.archivado && !asignados[e.nombre]; }).map(function(e){ return e.nombre; })
-    .concat(C.plazasPreliminarFF().filter(function(n){ return !asignados[n]; }));
+    .concat([1,2,3].map(function(k){ return C.PLAZA_PRELIMINAR+k; }).filter(function(n){ return !asignados[n]; }));
   var porGrupoEq = (D.config.formatos.COPA||{}).equipos_por_grupo || 5;
   var porGrupo = (D.config.formatos.COPA||{}).clasifican_por_grupo || 2;
 
@@ -439,7 +439,7 @@ function bloqueGrupos(){
       '<button class="btn btn-secondary btn-sm" style="margin-left:auto" data-a="copa:vaciarGrupos">Vaciar</button>'+
       '<button class="btn btn-primary btn-sm" data-a="copa:aplicarGrupos"><i class="ph-bold ph-arrow-down"></i> Aplicar a los partidos</button>'+
     '</div>'+
-    '<p class="ayuda" style="margin-bottom:var(--g4)">Los grupos se hacen a mano: 5 plazas por grupo con los clubes que no juegan la preliminar y la plaza «Ganador preliminar 1». '+
+    '<p class="ayuda" style="margin-bottom:var(--g4)">Los grupos se hacen a mano: 5 plazas por grupo con los clubes que no juegan la preliminar y las 3 plazas «Ganador preliminar». '+
       'El orden en que colocas cada ficha es su número en el grupo (1 a 5), que fija el calendario. Arrastra entre grupos o usa el selector de cada ficha; '+
       '«Aplicar a los partidos» regenera los 40 partidos con ese reparto.</p>'+
 
@@ -634,7 +634,7 @@ function montarCuadro(){
       var r = C.moverEnCuadro(d(),
         {idx:Number(dd.desde.dataset.slot), lado:dd.desde.dataset.lado},
         {idx:Number(dd.hasta.dataset.slot), lado:dd.hasta.dataset.lado},
-        copaComp==='torneo' ? 'partidos_torneo' : 'partidos_copa');
+        copaComp==='torneo' ? 'partidos_torneo' : copaComp==='conference' ? 'partidos_conference' : 'partidos_copa');
       if(!r){
         U.aviso('Ese movimiento dejaria el cruce invalido.', 'ojo');
         return U.refrescar();
@@ -767,7 +767,7 @@ function nuevoPartido(comp){
     fecha:'', estado:'PENDIENTE', local:'', visitante:'',
     goles_l:0, goles_v:0, detalles:' / '
   };
-  if(esCopa(comp)){ p.fase=comp==='torneo'?'CUARTOS DE FINAL':'PRELIMINAR'; p.grupo=''; p.origen_local=null; p.origen_visitante=null; delete p.jornada; }
+  if(esCopa(comp)){ p.fase=comp==='torneo'?'SEMIFINALES':comp==='conference'?'RONDA 1 (PREVIA)':'FASE DE GRUPOS'; p.grupo=''; p.origen_local=null; p.origen_visitante=null; delete p.jornada; }
   lista(comp).push(p);
   U.cambio();
 }
@@ -1208,7 +1208,7 @@ var AC = {
     var prelim = D.partidos_copa.filter(function(p){ return p.fase==='PRELIMINAR'; });
     var enPrelim = prelim.reduce(function(a,p){ return a.concat([p.local, p.visitante]); }, []);
     var errores = C.erroresGruposFF(gc, enPrelim);
-    if(prelim.length!==C.PRELIM_FF/2) errores.unshift('Falta el partido de la preliminar (se genera en Sorteos): sin él la plaza «Ganador preliminar» no apunta a nada.');
+    if(prelim.length!==3) errores.unshift('Faltan los 3 partidos de la preliminar (se generan en Sorteos): sin ellos las plazas «Ganador preliminar» no apuntan a nada.');
     if(errores.length) return U.aviso(errores[0], 'ojo', 9000);
     var existentes = D.partidos_copa.filter(function(p){ return p.fase==='FASE DE GRUPOS'; });
     U.confirmar({
@@ -1274,6 +1274,15 @@ U.registrar('torneo', {
   render: function(el, param){
     if(copaComp!=='torneo') copaFase = '';
     copaComp = 'torneo';
+    if(param && param.fase) copaFase = param.fase;
+    pintarCopa(el);
+  }
+});
+
+U.registrar('conference', {
+  render: function(el, param){
+    if(copaComp!=='conference') copaFase = '';
+    copaComp = 'conference';
     if(param && param.fase) copaFase = param.fase;
     pintarCopa(el);
   }
