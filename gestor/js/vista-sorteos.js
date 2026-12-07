@@ -418,7 +418,7 @@ function bloqueDerbis(){
 
   return '<div class="card" style="padding:var(--g5)">'+
     '<h3 style="font-size:.9375rem;margin-bottom:.35rem">Derbis</h3>'+
-    '<p class="ayuda" style="margin-bottom:var(--g4)">La web etiqueta como «Derbi» estas parejas. En los sorteos: '+
+    '<p class="ayuda" style="margin-bottom:var(--g4)">Solo cuentan en los sorteos; la web no los muestra. En los sorteos, '+
       'ninguna pareja condiciona la conferencia. En la copa, <b>histórico</b> y <b>competitivo</b> van a grupos distintos y <b>local</b> al mismo.</p>'+
     (manual.length
       ? '<div class="tabla-caja" style="margin-bottom:var(--g4)">'+manual.map(function(r,k){

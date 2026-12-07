@@ -611,3 +611,5 @@ se toca.
 - Palmarés admite foto de trofeo de Torneo Frontier y Conference Frontier.
 - `equipo.estrellas` (1-5, por defecto 3): nivel que solo usan los sorteos; la web no lo pinta.
 - `config.rivalidades` admite un tercer elemento con el tipo (`historico`, `local`, `competitivo`); `app.js` solo mira los dos nombres.
+
+- 2026-12-07: `app.js` ya no muestra la etiqueta «Derbi» (las rivalidades solo cuentan en los sorteos). `build.js` añade `?v=huella` a las imágenes de `assets/` para que la caché no sirva las antiguas. `og-preview.png` con el logo nuevo.

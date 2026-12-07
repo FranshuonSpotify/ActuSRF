@@ -99,15 +99,26 @@ function actualizarHtaccess(){
   if(nuevo!==h){ fs.writeFileSync(f,nuevo); console.log('.htaccess: lista de idiomas actualizada'); }
 }
 
+/* Las imágenes se cachean una semana (.htaccess): al cambiar una foto o un
+   logo con el mismo nombre, el navegador seguía enseñando la vieja. La URL
+   lleva la huella del contenido, así cambia sola cuando cambia el fichero. */
+function versionarImagenes(h){
+  return h.replace(/assets\/([\w-]+\.(?:png|webp))(?:\?v=\w+)?/g,function(m,nombre){
+    const f=p.join(root,'assets',nombre);
+    if(!fs.existsSync(f)) return m;
+    return 'assets/'+nombre+'?v='+require('crypto').createHash('md5').update(fs.readFileSync(f)).digest('hex').slice(0,8);
+  });
+}
+
 async function run(){
   const opciones={ idiomas: idiomas };
   const esFinal=await prerender(html.replace(MARCA_LANG,scriptsDe('es')), datosPath, null, opciones);
-  fs.writeFileSync(p.join(root,'index.html'),esFinal);
+  fs.writeFileSync(p.join(root,'index.html'),versionarImagenes(esFinal));
   console.log('index.html regenerado (pre-renderizado):',esFinal.length,'bytes');
 
   for (const lang of IDIOMAS){
     const htmlLang=await prerender(html.replace(MARCA_LANG,scriptsDe(lang)), datosPath, lang, opciones);
-    fs.writeFileSync(p.join(root,lang+'.html'),htmlLang);
+    fs.writeFileSync(p.join(root,lang+'.html'),versionarImagenes(htmlLang));
     console.log(lang+'.html regenerado (pre-renderizado):',htmlLang.length,'bytes');
   }
   escribirSitemap();
@@ -128,7 +139,7 @@ async function run(){
     if(ini>=0 && fin>ini){
       h=h.slice(0,ini)+I18N_INI+'\n<script>\n'+fs.readFileSync(p.join(d,'i18n.js'),'utf8')+'\n</script>\n'+h.slice(fin);
     }
-    fs.writeFileSync(p.join(root,f),h);
+    fs.writeFileSync(p.join(root,f),versionarImagenes(h));
     console.log(f+' actualizado:',h.length,'bytes');
   });
 }

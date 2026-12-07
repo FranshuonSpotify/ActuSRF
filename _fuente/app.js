@@ -19,7 +19,6 @@ if (window.gsap && window.ScrollTrigger) gsap.registerPlugin(ScrollTrigger);
 var bd = { equipos:[], partidos_liga:[], partidos_ascenso:[], partidos_copa:[], partidos_torneo:[], partidos_conference:[], noticias:[], config:{} };
 window.bd = bd;
 
-var RIVALIDADES = [['Alpino','Academia Plenilunio']];
 /* Marcado interno: el Zanark Domain es el equipo a batir de la temporada.
    Se conserva el dato, pero NO se etiqueta en Resultados — ese concepto se
    queda fuera de la sección por decisión editorial. */
@@ -130,11 +129,6 @@ function crest(e,size){
   return '<span class="noimg" style="width:'+(size||22)+'px;height:'+(size||22)+'px;border-radius:6px;font-size:.55rem;flex-shrink:0">'+esc(abbr3(e?e.nombre:'?'))+'</span>';
 }
 
-function derbi(a,b){
-  var riv=(bd.config&&Array.isArray(bd.config.rivalidades))?bd.config.rivalidades:RIVALIDADES;
-  if(riv.some(function(r){ return (r[0]===a&&r[1]===b)||(r[0]===b&&r[1]===a); })) return {t:T('badge.derbi','Derbi'),c:'badge-copa'};
-  return null;
-}
 /* Icono de división: en Copa se cruzan Superliga y Ascenso, y hay que poder
    distinguirlo de un vistazo sin leer el nombre del equipo. */
 /* Luminancia aproximada de un color hex (0–1). */
@@ -158,7 +152,7 @@ function divIcon(e){
   if(!e) return '';
   var asc=e.division==='ASCENSO';
   var nombre=T(asc?'comp.ascenso':'comp.superliga',asc?'Ascenso Frontier':'Superliga Frontier');
-  return '<img class="ms-div" src="assets/'+(asc?'af-icono.png':'sf-icono.png')+'" alt="'+esc(nombre)+'" title="'+esc(nombre)+'" loading="lazy">';
+  return '<img class="ms-div" src="'+(asc?'assets/af-icono.png':'assets/sf-icono.png')+'" alt="'+esc(nombre)+'" title="'+esc(nombre)+'" loading="lazy">';
 }
 /* Nombre oficial de cada competición, no un badge corto: son los nombres
    confirmados por el cliente (p.ej. inglés "Frontier Superleague", no una
@@ -565,8 +559,7 @@ function renderMatches(){
     var i=pool.indexOf(p);
     var L=team(p.local), V=team(p.visitante), pen=!isFin(p);
     var a=gl(p), b=gv(p);
-    var d=derbi(p.local,p.visitante);
-    var tag = d?'<span class="badge '+d.c+'">'+d.t+'</span>':compBadge(curComp);
+    var tag = compBadge(curComp);
     /* Un hueco que espera a otro cruce (ganador de la preliminar, 1.º de un
        grupo…) no tiene nombre todavía: se enseña de dónde saldrá. */
     var nL=p.local||resolveSide(p,'local',pool).n, nV=p.visitante||resolveSide(p,'visitante',pool).n;
@@ -1348,7 +1341,6 @@ function openMatch(comp,idx){
     });
   });
   evs.sort(function(x,y){ return x.min-y.min; });
-  var d=derbi(p.local,p.visitante);
   /* Split de color por equipo (sistema híbrido): base negra + lavado del color
      de cada club en su mitad. Los nombres se quedan en tinta neutra porque
      algunos colores de club son casi negros y no habría contraste. */
@@ -1367,7 +1359,7 @@ function openMatch(comp,idx){
     '<header class="mt-hero">'+
       '<div class="mt-split" style="--cl:'+esc(cl)+';--cv:'+esc(cv)+'"></div><span class="mt-seam"></span>'+
       '<div class="mt-hero-in">'+
-        '<div style="display:flex;gap:.5rem;justify-content:center;flex-wrap:wrap">'+(d?'<span class="badge '+d.c+'">'+d.t+'</span>':'')+compBadge(comp)+'<span class="badge" data-no-tr>'+(p.fase?esc(faseName(p.fase)):T('jornada','Jornada')+' '+esc(p.jornada||''))+'</span></div>'+
+        '<div style="display:flex;gap:.5rem;justify-content:center;flex-wrap:wrap">'+compBadge(comp)+'<span class="badge" data-no-tr>'+(p.fase?esc(faseName(p.fase)):T('jornada','Jornada')+' '+esc(p.jornada||''))+'</span></div>'+
         '<div class="mt-teams">'+
           teamCol(L,p.local,'l')+
           (pen?'<span class="mt-pending">VS</span>':'<div class="mt-score mono"><span>'+a+'</span><span class="dash">–</span><span>'+b+'</span></div>')+
