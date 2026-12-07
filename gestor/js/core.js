@@ -1045,7 +1045,7 @@ function repartirGruposFF(lista, semilla){
 var TIPOS_DERBI={
   historico:  {nombre:'Histórico',   conferencia:null,  copa:false},
   local:      {nombre:'Local',       conferencia:null,  copa:true},
-  competitivo:{nombre:'Competitivo', conferencia:false, copa:false}
+  competitivo:{nombre:'Competitivo', conferencia:null,  copa:false}
 };
 /* Sorteo con huecos fijos: primero cumple los derbis, después iguala las
    estrellas (nivel oculto, 1-5) entre los grupos.
