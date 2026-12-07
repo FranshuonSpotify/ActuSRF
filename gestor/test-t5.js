@@ -48,7 +48,7 @@ const ok = (m) => console.log('  ok  ' + m);
   assert.deepStrictEqual(conf.grupos.map(g => g.length), [7,6]);
   assert.ok(conf.grupos[1].includes('Club9'), 'respeta el fijado');
   assert.strictEqual(conf.rotas.length, 0);
-  assert.ok(junto(conf.grupos,'Club1','Club2') && !junto(conf.grupos,'Club3','Club4') && junto(conf.grupos,'Club5','Club6'));
+  assert.ok(!junto(conf.grupos,'Club3','Club4'));
   // sin derbis que lo impidan, los de 5 estrellas van mitad y mitad
   const libre = C.sorteoEquilibrado(nom, [7,6], {estrellas, semilla:4});
   const cinco = libre.grupos.map(g => g.filter(n => estrellas[n] === 5).length);
@@ -56,7 +56,9 @@ const ok = (m) => console.log('  ok  ' + m);
   const copa = C.sorteoEquilibrado(nom, [4,3,3,3], {estrellas, derbis, sorteo:'copa', semilla:4});
   assert.strictEqual(copa.rotas.length, 0);
   assert.ok(junto(copa.grupos,'Club1','Club2') && !junto(copa.grupos,'Club3','Club4') && !junto(copa.grupos,'Club5','Club6'));
-  const mal = C.sorteoEquilibrado(nom, [7,6], {derbis:[['Club1','Club2','local']], fijos:{Club1:0, Club2:1}, semilla:1});
+  const mal = C.sorteoEquilibrado(nom, [7,6], {derbis:[['Club1','Club2','competitivo']], fijos:{Club1:0, Club2:0}, semilla:1});
   assert.strictEqual(mal.rotas.length, 1, 'avisa de la regla imposible');
+  const cruzado = C.sorteoEquilibrado(nom, [7,6], {derbis, fijos:{Club1:0, Club2:1, Club5:0, Club6:1}, semilla:1});
+  assert.strictEqual(cruzado.rotas.length, 0, 'local e historico valen entre conferencias');
   ok('sorteo equilibrado: estrellas, derbis y fijos');
 }

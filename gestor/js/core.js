@@ -1043,8 +1043,8 @@ function repartirGruposFF(lista, semilla){
    Histórico: se juegan la liga entre ellos pero no se pisan en los grupos de copa.
    Local: coinciden en todo. Competitivo: solo pueden verse en las eliminatorias. */
 var TIPOS_DERBI={
-  historico:  {nombre:'Histórico',   conferencia:true,  copa:false},
-  local:      {nombre:'Local',       conferencia:true,  copa:true},
+  historico:  {nombre:'Histórico',   conferencia:null,  copa:false},
+  local:      {nombre:'Local',       conferencia:null,  copa:true},
   competitivo:{nombre:'Competitivo', conferencia:false, copa:false}
 };
 /* Sorteo con huecos fijos: primero cumple los derbis, después iguala las
@@ -1070,7 +1070,8 @@ function sorteoEquilibrado(nombres, tamanos, opciones){
     var en={}; grupos.forEach(function(g,i){ g.forEach(function(n){ en[n]=i; }); });
     var rotas=reglas.filter(function(r){
       var t=TIPOS_DERBI[r[2]]||TIPOS_DERBI.historico;
-      return (en[r[0]]===en[r[1]])!==t[o.sorteo||'conferencia'];
+      var junto=t[o.sorteo||'conferencia'];   // null: da igual
+      return junto!==null&&(en[r[0]]===en[r[1]])!==junto;
     });
     var desnivel=0, altos=[];
     grupos.forEach(function(g){
