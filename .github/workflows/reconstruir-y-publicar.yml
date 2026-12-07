@@ -104,6 +104,15 @@ jobs:
           # que no existen todavía: fotos rotas en toda la sección de staff.
           # No lleva --delete a propósito: nada de este workflow debe poder
           # borrar ficheros del hosting.
+          # En las corridas programadas (cada 20 min) solo se suben imágenes que
+          # faltan. Al hacer push (o lanzarlo a mano) se vuelve a subir todo lo que
+          # es código o imagen: si no, una foto o un logo cambiado con el mismo
+          # nombre, el gestor y cron/render.php no llegaban nunca al hosting.
+          if [ "$GITHUB_EVENT_NAME" = "schedule" ]; then
+            EXTRA="mirror -R --only-missing --no-perms assets assets;"
+          else
+            EXTRA="mirror -R --no-perms assets assets; mirror -R --no-perms --exclude-glob test-*.js gestor gestor; put -O cron cron/render.php;"
+          fi
           lftp -e "
           open -u $SFTP_USER,$SFTP_PASS sftp://$SFTP_HOST;
           set sftp:auto-confirm yes;
@@ -113,7 +122,7 @@ jobs:
           ls;
           cd htdocs;
           pwd;
-          mput index.html en.html pt.html it.html fr.html ja.html ko.html pl.html bg.html sr.html 404.html terminos.html;
-          mirror -R --only-missing --no-perms assets assets;
+          mput *.html sitemap.xml;
+          $EXTRA
           bye
           "

@@ -19,7 +19,9 @@ function d(){ return SFG.d(); }
 var TROFEOS = [
   ['SUPERLIGA', 'Superliga Frontier'],
   ['ASCENSO', 'Ascenso Frontier'],
-  ['COPA', 'Copa Fútbol Frontier']
+  ['COPA', 'Copa Fútbol Frontier'],
+  ['TORNEO', 'Torneo Frontier'],
+  ['CONFERENCE', 'Conference Frontier']
 ];
 
 /* Un presidente es, hoy, solo un nombre: equipo.ciudad. Se recogen los de
@@ -36,7 +38,7 @@ function presidentesConocidos(D){
 
 /* acciones se registra una sola vez (U.registrar guarda esta referencia),
    así que en vez de reasignarla en cada pintado se vacía y se rellena —
-   una entrada por presidente conocido, más las tres fijas de trofeo. */
+   una entrada por presidente conocido, más las fijas de trofeo. */
 var A = {};
 
 function pintar(el){

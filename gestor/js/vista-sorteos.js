@@ -17,7 +17,7 @@ var esc = C.esc;
 var cal = {div:'SUPERLIGA', vueltas:2, desde:1, semilla:semillaNueva(), previa:null};
 var ff = {sel:null, semilla:semillaNueva(), previa:null};   // sel: {nombre:true} de la preliminar
 var tf = {semilla:semillaNueva(), previa:null};
-var t5 = {sel:{}, conf:null, grupos:null};
+var t5 = {sel:{}, fija:{}, conf:null, grupos:null, rotas:{}};
 
 function d(){ return SFG.d(); }
 function semillaNueva(){ return Math.floor(Math.random()*1e9)+1; }
@@ -54,7 +54,8 @@ function elegidos(){ return ordenNivel(Object.keys(t5.sel).filter(function(n){ r
 function listaCaja(titulo, lista){
   return '<div class="tabla-caja"><div class="problema" style="color:var(--ink-3)">'+titulo+' · '+lista.length+'</div>'+
     lista.map(function(n,i){
-      return '<div class="problema"><span class="mono" style="color:var(--ink-4);min-width:14px">'+(i+1)+'</span>'+esc(n)+'</div>';
+      return '<div class="problema"><span class="mono" style="color:var(--ink-4);min-width:14px">'+(i+1)+'</span><span style="flex:1">'+esc(n)+
+        '</span><span class="mono" style="color:var(--ink-4)">'+estrellas(n)+'★</span></div>';
     }).join('')+'</div>';
 }
 function confActual(){
@@ -62,25 +63,61 @@ function confActual(){
   C.CONFERENCIAS.forEach(function(c){ o[c] = C.clasificacionConf(c).map(function(e){ return e.nombre; }); });
   return o;
 }
+/* Nivel oculto: solo lo leen los sorteos, la web no lo pinta. */
+function estrellas(n){ var e = C.equipo(n); return (e && Number(e.estrellas)) || 3; }
+function mapaEstrellas(){ var m = {}; d().equipos.forEach(function(e){ m[e.nombre] = Number(e.estrellas)||3; }); return m; }
+/* Conferencia que se respeta al sortear: la elegida aquí o, si no se ha tocado, la del archivo. */
+function fijada(n){
+  if(t5.fija[n]!==undefined) return t5.fija[n];
+  var e = C.equipo(n); return (e && e.conferencia) || '';
+}
+function manual(el){
+  var o = {A:[], B:[]};
+  el.forEach(function(n){ var c = fijada(n); if(c) o[c].push(n); });
+  return o;
+}
+function avisoRotas(lista){
+  if(!lista || !lista.length) return '';
+  return '<p class="ayuda" style="margin-bottom:var(--g3);color:var(--accent)">No se han podido cumplir: '+
+    lista.map(function(r){ return esc(r[0])+' · '+esc(r[1])+' ('+(C.TIPOS_DERBI[r[2]]||C.TIPOS_DERBI.historico).nombre.toLowerCase()+')'; }).join('; ')+'.</p>';
+}
 function bloqueT5(){
+  /* Por defecto entran los que ya tienen conferencia o, si no la tiene nadie, los 13 activos. */
+  if(!Object.keys(t5.sel).length){
+    var act = activos(), conC = act.filter(function(n){ return C.equipo(n).conferencia; });
+    (conC.length ? conC : (act.length===13 ? act : [])).forEach(function(n){ t5.sel[n] = true; });
+  }
   var el = elegidos(), cf = confActual(), ok13 = el.length===13;
-  var ya = cf.A.length+cf.B.length;
+  var ya = cf.A.length+cf.B.length, man = manual(el);
+  var vista = t5.conf || ((ok13 && man.A.length===7 && man.B.length===6) ? man : null);
+  function opciones(lista, v){
+    return lista.map(function(x){ return '<option value="'+x[0]+'"'+(String(v)===String(x[0])?' selected':'')+'>'+x[1]+'</option>'; }).join('');
+  }
   return '<div class="card" style="padding:var(--g5)">'+
     '<h3 style="font-size:.9375rem;margin-bottom:.35rem">Temporada 5 · 13 clubes, dos conferencias</h3>'+
     '<p class="ayuda" style="margin-bottom:var(--g4)">Conferencia A (7) y B (6) a ida y vuelta. 1.º–2.º → Play-off, 3.º–4.º → Torneo Frontier, '+
-      '5.º–7.º → Conference Frontier. Fútbol Frontier: 4 grupos (4-3-3-3). Los bombos siguen la clasificación de la última temporada archivada.</p>'+
-    etiqueta('1 · CLUBES PARTICIPANTES · '+el.length+' DE 13')+
-    '<div class="rejilla" style="--min:190px;margin-bottom:var(--g4)">'+
+      '5.º–7.º → Conference Frontier. Fútbol Frontier: 4 grupos (4-3-3-3). Los sorteos cumplen primero los derbis y después igualan las estrellas, '+
+      'que son un nivel oculto (la web no las enseña).</p>'+
+    etiqueta('1 · CLUBES, NIVEL Y CONFERENCIA · '+el.length+' DE 13')+
+    '<div class="rejilla" style="--min:340px;margin-bottom:var(--g4)">'+
       ordenNivel(activos()).map(function(n){
-        return '<label class="sw"><input type="checkbox"'+(t5.sel[n]?' checked':'')+
-          ' data-c="sorteos:t5Eq" data-n="'+esc(n)+'"><span class="pista"></span> '+esc(n)+'</label>';
+        return '<div style="display:flex;gap:.4rem;align-items:center">'+
+          '<label class="sw" style="flex:1;min-width:0"><input type="checkbox"'+(t5.sel[n]?' checked':'')+
+            ' data-c="sorteos:t5Eq" data-n="'+esc(n)+'"><span class="pista"></span> '+esc(n)+'</label>'+
+          '<select class="inp" style="width:auto" aria-label="Estrellas de '+esc(n)+'" data-c="sorteos:t5Estrellas" data-n="'+esc(n)+'">'+
+            opciones([[1,'1★'],[2,'2★'],[3,'3★'],[4,'4★'],[5,'5★']], estrellas(n))+'</select>'+
+          '<select class="inp" style="width:auto" aria-label="Conferencia de '+esc(n)+'" data-c="sorteos:t5Fija" data-n="'+esc(n)+'">'+
+            opciones([['','Sorteo'],['A','Conf. A'],['B','Conf. B']], fijada(n))+'</select>'+
+        '</div>';
       }).join('')+'</div>'+
+    '<p class="ayuda" style="margin-bottom:var(--g3)">Fijados: A '+man.A.length+'/7 · B '+man.B.length+'/6 · en el archivo: A '+cf.A.length+' · B '+cf.B.length+'.</p>'+
     '<div style="display:flex;gap:.4rem;flex-wrap:wrap;margin-bottom:var(--g3)">'+
-      '<button class="btn btn-secondary btn-sm" data-a="sorteos:t5Sortear"'+(ok13?'':' disabled')+'><i class="ph ph-shuffle"></i> '+(t5.conf?'Repetir bombos':'Sortear conferencias')+'</button>'+
-      (t5.conf ? '<button class="btn btn-primary btn-sm" data-a="sorteos:t5AplicarConf">Aplicar conferencias</button>' : '')+
+      '<button class="btn btn-secondary btn-sm" data-a="sorteos:t5Sortear"'+(ok13?'':' disabled')+'><i class="ph ph-shuffle"></i> Sortear los no fijados</button>'+
+      '<button class="btn btn-secondary btn-sm" data-a="sorteos:t5SortearTodo"'+(ok13?'':' disabled')+'>Sortear los 13 de nuevo</button>'+
+      (vista ? '<button class="btn btn-primary btn-sm" data-a="sorteos:t5AplicarConf">Aplicar conferencias</button>' : '')+
     '</div>'+
-    (t5.conf ? '<div class="rejilla" style="--min:220px;margin-bottom:var(--g4)">'+listaCaja('Conferencia A', t5.conf.A)+listaCaja('Conferencia B', t5.conf.B)+'</div>'
-             : (ya ? '<p class="ayuda" style="margin-bottom:var(--g4)">Ahora mismo: A '+cf.A.length+' · B '+cf.B.length+' clubes.</p>' : ''))+
+    avisoRotas(t5.rotas.conf)+
+    (vista ? '<div class="rejilla" style="--min:220px;margin-bottom:var(--g4)">'+listaCaja('Conferencia A', vista.A)+listaCaja('Conferencia B', vista.B)+'</div>' : '')+
     etiqueta('2 · CALENDARIOS Y EUROPA')+
     '<div style="display:flex;gap:.4rem;flex-wrap:wrap;margin-bottom:var(--g4)">'+
       '<button class="btn btn-secondary btn-sm" data-a="sorteos:t5Calendario"'+(cf.A.length===7&&cf.B.length===6?'':' disabled')+'>Generar calendarios (12 y 10 partidos)</button>'+
@@ -91,8 +128,13 @@ function bloqueT5(){
       '<button class="btn btn-secondary btn-sm" data-a="sorteos:t5Grupos"'+(ok13?'':' disabled')+'><i class="ph ph-shuffle"></i> '+(t5.grupos?'Repetir sorteo':'Sortear grupos')+'</button>'+
       (t5.grupos ? '<button class="btn btn-primary btn-sm" data-a="sorteos:t5AplicarGrupos">Aplicar grupos y cuadro</button>' : '')+
     '</div>'+
-    (t5.grupos ? '<div class="rejilla rejilla-4">'+C.LETRAS_FF.map(function(g){ return listaCaja('Grupo '+g, t5.grupos[g]); }).join('')+'</div>' : '')+
+    (t5.grupos ? avisoRotas(t5.rotas.copa)+'<div class="rejilla rejilla-4">'+C.LETRAS_FF.map(function(g){ return listaCaja('Grupo '+g, t5.grupos[g]); }).join('')+'</div>' : '')+
   '</div>';
+}
+function sortearConf(fijos){
+  var r = C.sorteoEquilibrado(elegidos(), [7,6], {estrellas:mapaEstrellas(), derbis:rivalidades(), sorteo:'conferencia', fijos:fijos, semilla:semillaNueva()});
+  if(!r.grupos) return U.aviso(r.avisos[0], 'ojo');
+  t5.conf = {A:r.grupos[0], B:r.grupos[1]}; t5.rotas.conf = r.rotas; U.refrescar();
 }
 function reemplazar(titulo, html, fn){
   U.confirmar({titulo:titulo, html:html, ok:'Reemplazar', peligro:true}).then(function(si){ if(si) fn(); });
@@ -366,31 +408,77 @@ function bloqueDerbis(){
   var derbis = Object.keys(porCiudad).map(function(k){ return porCiudad[k]; })
     .filter(function(x){ return x.eq.length>1; });
 
+  var manual = rivalidades();
+  var nombres = d().equipos.filter(function(e){ return !e.archivado; }).map(function(e){ return e.nombre; })
+    .sort(function(a,b){ return a.localeCompare(b,'es'); });
+  function selector(id, rotulo){
+    return U.campo(rotulo, '<select class="inp" id="'+id+'"><option value="">—</option>'+
+      nombres.map(function(n){ return '<option>'+esc(n)+'</option>'; }).join('')+'</select>');
+  }
+
   return '<div class="card" style="padding:var(--g5)">'+
-    '<h3 style="font-size:.9375rem;margin-bottom:.35rem">Derbis sugeridos</h3>'+
-    '<p class="ayuda" style="margin-bottom:var(--g4)">Clubes que comparten ciudad. La web sólo etiqueta como derbi los que tiene escritos en su lista <span class="mono">RIVALIDADES</span>, que hoy es sólo Alpino – Academia Plenilunio.</p>'+
+    '<h3 style="font-size:.9375rem;margin-bottom:.35rem">Derbis</h3>'+
+    '<p class="ayuda" style="margin-bottom:var(--g4)">La web etiqueta como «Derbi» estas parejas. En los sorteos: '+
+      '<b>histórico</b>, misma conferencia y distinto grupo de copa; <b>local</b>, misma conferencia y mismo grupo; '+
+      '<b>competitivo</b>, separados en los dos.</p>'+
+    (manual.length
+      ? '<div class="tabla-caja" style="margin-bottom:var(--g4)">'+manual.map(function(r,k){
+          return '<div class="problema"><i class="ph ph-fire" style="color:var(--accent)"></i>'+
+            '<span style="flex:1">'+esc(r[0])+' · '+esc(r[1])+'</span>'+
+            '<select class="inp" style="width:auto" aria-label="Tipo de derbi" data-c="sorteos:derbiTipo" data-n="'+k+'">'+tipos(r[2])+'</select>'+
+            '<button class="btn btn-secondary btn-sm" data-a="sorteos:derbiQuitar" data-n="'+k+'">Quitar</button></div>';
+        }).join('')+'</div>'
+      : '<p class="ayuda" style="margin-bottom:var(--g4)">No hay ningún derbi declarado.</p>')+
+    '<div class="rejilla" style="--min:200px;margin-bottom:var(--g3)">'+selector('derbi-a','Club')+selector('derbi-b','Rival')+U.campo('Tipo','<select class="inp" id="derbi-t">'+tipos()+'</select>')+'</div>'+
+    '<button class="btn btn-primary btn-sm" data-a="sorteos:derbiAnadir">Añadir derbi</button>'+
     (derbis.length
-      ? '<div class="tabla-caja">'+derbis.map(function(x){
+      ? '<p class="ayuda" style="margin:var(--g5) 0 var(--g3)">Sugerencias (comparten ciudad):</p><div class="tabla-caja">'+derbis.map(function(x){
           return '<div class="problema"><i class="ph ph-map-pin" style="color:var(--accent)"></i>'+
             '<span style="color:var(--ink-3);min-width:110px">'+esc(x.ciudad)+'</span>'+
             '<span>'+x.eq.map(function(e){ return esc(e.nombre); }).join(' · ')+'</span></div>';
         }).join('')+'</div>'
-      : '<p class="ayuda">Ningún par de clubes activos comparte ciudad. '+
-        d().equipos.filter(function(e){ return !e.archivado && !(e.ciudad||'').trim(); }).length+
-        ' clubes no tienen ciudad puesta.</p>');
+      : '')+
+  '</div>';
+}
+function tipos(v){
+  return Object.keys(C.TIPOS_DERBI).map(function(k){
+    return '<option value="'+k+'"'+((v||'historico')===k?' selected':'')+'>'+C.TIPOS_DERBI[k].nombre+'</option>';
+  }).join('');
+}
+/* Sin lista propia en el archivo vale la que la web llevaba escrita en app.js. */
+function rivalidades(){
+  var r = d().config.rivalidades;
+  return Array.isArray(r) ? r : [['Alpino','Academia Plenilunio']];
 }
 
 /* --------------------------------------------------------------------------
    ACCIONES
    -------------------------------------------------------------------------- */
 var A = {
+  derbiAnadir: function(){
+    var a = document.getElementById('derbi-a').value, b = document.getElementById('derbi-b').value;
+    var r = rivalidades();
+    if(!a || !b || a===b) return U.aviso('Elige dos clubes distintos.', 'mal');
+    if(r.some(function(x){ return (x[0]===a&&x[1]===b)||(x[0]===b&&x[1]===a); })) return U.aviso('Ese derbi ya está.', 'mal');
+    d().config.rivalidades = r.concat([[a,b,document.getElementById('derbi-t').value]]); U.cambio();
+  },
+  derbiTipo: function(el){
+    d().config.rivalidades = rivalidades().map(function(x,k){ return k===Number(el.dataset.n) ? [x[0],x[1],el.value] : x; }); U.cambio();
+  },
+  derbiQuitar: function(el){
+    d().config.rivalidades = rivalidades().filter(function(x,k){ return k!==Number(el.dataset.n); }); U.cambio();
+  },
   calDiv:     function(el){ cal.div = el.value; cal.previa = null; U.refrescar(); },
   calVueltas: function(el){ cal.vueltas = Number(el.value); cal.previa = null; U.refrescar(); },
   calDesde:   function(el){ cal.desde = Math.max(1, Number(el.value)||1); cal.previa = null; U.refrescar(); },
   calDescartar: function(){ cal.previa = null; U.refrescar(); },
   calSortear: function(){
     cal.semilla = semillaNueva();
-    cal.previa = C.generarCalendario(activos(cal.div), {vueltas:cal.vueltas, jornadaInicial:cal.desde, semilla:cal.semilla});
+    var op = {vueltas:cal.vueltas, jornadaInicial:cal.desde, semilla:cal.semilla};
+    var cf = confActual();
+    cal.previa = (cal.div==='SUPERLIGA' && cf.A.length && cf.B.length)
+      ? C.generarCalendario(cf.A, op).concat(C.generarCalendario(cf.B, op))
+      : C.generarCalendario(activos(cal.div), op);
     U.refrescar();
   },
   calAplicar: function(){
@@ -452,17 +540,24 @@ var A = {
     }).then(function(si){ if(si) seguir(); });
   },
 
-  t5Eq: function(el){ t5.sel[el.dataset.n] = el.checked; t5.conf = null; t5.grupos = null; U.refrescar(); },
-  t5Sortear: function(){ t5.conf = C.repartirConferencias(elegidos(), semillaNueva()); U.refrescar(); },
+  t5Eq: function(el){ t5.sel[el.dataset.n] = el.checked; t5.conf = null; t5.grupos = null; t5.rotas = {}; U.refrescar(); },
+  t5Estrellas: function(el){ var e = C.equipo(el.dataset.n); if(e){ e.estrellas = Number(el.value); U.cambio(); } },
+  t5Fija: function(el){ t5.fija[el.dataset.n] = el.value; t5.conf = null; t5.rotas = {}; U.refrescar(); },
+  t5Sortear: function(){
+    var fijos = {};
+    elegidos().forEach(function(n){ var c = fijada(n); if(c) fijos[n] = C.CONFERENCIAS.indexOf(c); });
+    sortearConf(fijos);
+  },
+  t5SortearTodo: function(){ sortearConf({}); },
   t5AplicarConf: function(){
-    var D = d(), fuera = [];
+    var D = d(), fuera = [], conf = t5.conf || manual(elegidos());
     D.equipos.forEach(function(e){
       if(e.archivado) return;
-      var c = C.CONFERENCIAS.filter(function(k){ return t5.conf[k].indexOf(e.nombre)>=0; })[0];
+      var c = C.CONFERENCIAS.filter(function(k){ return conf[k].indexOf(e.nombre)>=0; })[0];
       if(c){ e.division = 'SUPERLIGA'; e.conferencia = c; }
       else { delete e.conferencia; fuera.push(e.nombre); }
     });
-    t5.conf = null; U.cambio();
+    t5.conf = null; t5.fija = {}; t5.rotas = {}; U.cambio();
     U.aviso('Conferencias aplicadas.'+(fuera.length ? ' Quedan '+fuera.length+' clubes activos sin conferencia: archívalos en Equipos.' : ''), 'ok', 9000);
   },
   t5Calendario: function(){
@@ -488,7 +583,11 @@ var A = {
     var previos = D.partidos_torneo.length + D.partidos_conference.length + (D.partidos_liga.length-reg.length);
     previos ? reemplazar('Reemplazar la fase europea','Se borran los <b>'+previos+' partidos</b> de eliminatoria actuales.', seguir) : seguir();
   },
-  t5Grupos: function(){ t5.grupos = C.repartirGruposFF(elegidos(), semillaNueva()); U.refrescar(); },
+  t5Grupos: function(){
+    var r = C.sorteoEquilibrado(elegidos(), [4,3,3,3], {estrellas:mapaEstrellas(), derbis:rivalidades(), sorteo:'copa', semilla:semillaNueva()});
+    t5.grupos = {}; C.LETRAS_FF.forEach(function(g,i){ t5.grupos[g] = r.grupos[i]; });
+    t5.rotas.copa = r.rotas; U.refrescar();
+  },
   t5AplicarGrupos: function(){
     var D = d(), r = C.generarFutbolFrontierT5(t5.grupos);
     if(r.avisos.length) return U.aviso(r.avisos[0], 'ojo');

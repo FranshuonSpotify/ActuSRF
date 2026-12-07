@@ -1039,6 +1039,50 @@ function repartirGruposFF(lista, semilla){
   LETRAS_FF.forEach(function(g,i){ o[g]=c[i]; });
   return o;
 }
+/* Qué le pide cada tipo de derbi a cada sorteo: true = juntos, false = separados.
+   Histórico: se juegan la liga entre ellos pero no se pisan en los grupos de copa.
+   Local: coinciden en todo. Competitivo: solo pueden verse en las eliminatorias. */
+var TIPOS_DERBI={
+  historico:  {nombre:'Histórico',   conferencia:true,  copa:false},
+  local:      {nombre:'Local',       conferencia:true,  copa:true},
+  competitivo:{nombre:'Competitivo', conferencia:false, copa:false}
+};
+/* Sorteo con huecos fijos: primero cumple los derbis, después iguala las
+   estrellas (nivel oculto, 1-5) entre los grupos.
+   opciones: {estrellas:{nombre:n}, derbis:[[a,b,tipo]], sorteo:'conferencia'|'copa',
+              fijos:{nombre:índiceDeGrupo}, semilla} */
+function sorteoEquilibrado(nombres, tamanos, opciones){
+  var o=opciones||{}, rnd=azar(o.semilla), fijos=o.fijos||{};
+  var nivel=function(n){ return Number((o.estrellas||{})[n])||3; };
+  var reglas=(o.derbis||[]).filter(function(r){ return nombres.indexOf(r[0])>=0&&nombres.indexOf(r[1])>=0; });
+  var base=tamanos.map(function(){ return []; }), libres=[], avisos=[];
+  nombres.forEach(function(n){
+    var g=fijos[n];
+    if(g===undefined||g===null) libres.push(n); else base[g].push(n);
+  });
+  if(base.some(function(g,i){ return g.length>tamanos[i]; }))
+    return {grupos:null, rotas:[], avisos:['Has fijado más clubes de los que caben en un grupo.']};
+  var media=nombres.reduce(function(t,n){ return t+nivel(n); },0)/(nombres.length||1);
+  var mejor=null;
+  for(var v=0; v<4000; v++){
+    var cola=barajar(libres, rnd), k=0;
+    var grupos=base.map(function(g,i){ var h=g.slice(); while(h.length<tamanos[i]&&k<cola.length) h.push(cola[k++]); return h; });
+    var en={}; grupos.forEach(function(g,i){ g.forEach(function(n){ en[n]=i; }); });
+    var rotas=reglas.filter(function(r){
+      var t=TIPOS_DERBI[r[2]]||TIPOS_DERBI.historico;
+      return (en[r[0]]===en[r[1]])!==t[o.sorteo||'conferencia'];
+    });
+    var desnivel=0, altos=[];
+    grupos.forEach(function(g){
+      var suma=g.reduce(function(t,n){ return t+nivel(n); },0);
+      desnivel+=Math.abs(suma/(g.length||1)-media);
+      altos.push(g.filter(function(n){ return nivel(n)>=4; }).length);
+    });
+    var coste=rotas.length*1000+desnivel*100+(Math.max.apply(null,altos)-Math.min.apply(null,altos))*40;
+    if(!mejor||coste<mejor.coste) mejor={coste:coste, grupos:grupos, rotas:rotas};
+  }
+  return {grupos:mejor.grupos, rotas:mejor.rotas, avisos:avisos};
+}
 /* Liga de una conferencia: ida y vuelta (7 clubes → 12 partidos cada uno). */
 function generarCalendarioConferencia(nombres, opciones){
   opciones=opciones||{};
@@ -1900,6 +1944,7 @@ SFG.core={
   generarTorneoFrontier:generarTorneoFrontier,
   CONFERENCIAS:CONFERENCIAS, clasificacionConf:clasificacionConf, repartirBombos:repartirBombos,
   repartirConferencias:repartirConferencias, repartirGruposFF:repartirGruposFF,
+  TIPOS_DERBI:TIPOS_DERBI, sorteoEquilibrado:sorteoEquilibrado,
   generarCalendarioConferencia:generarCalendarioConferencia, generarPlayoffT5:generarPlayoffT5,
   generarTorneoT5:generarTorneoT5, generarConferenceT5:generarConferenceT5, ordenConference:ordenConference,
   clasificadosEuropa:clasificadosEuropa, generarFutbolFrontierT5:generarFutbolFrontierT5, sortearSemisTorneo:sortearSemisTorneo,

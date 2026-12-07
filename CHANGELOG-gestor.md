@@ -605,3 +605,9 @@ se toca.
   Goleadores sin Ascenso; `cron/render.php` al día. `app.js` se toca por necesidad.
 - **Logos:** nuevos SF/AF/FF/TF en `assets/`. Conference Frontier sin logo (morado provisional).
 - Pendiente: lista de los 13 clubes y su reparto; archivar los sobrantes.
+
+## Derbis manuales y trofeos nuevos
+- `config.rivalidades` (lista de parejas de nombres): se edita en Sorteos → Derbis. `_fuente/app.js` la usa para la etiqueta «Derbi» (cambio imprescindible: antes la lista estaba fija en el código); si no existe, se mantiene la de siempre.
+- Palmarés admite foto de trofeo de Torneo Frontier y Conference Frontier.
+- `equipo.estrellas` (1-5, por defecto 3): nivel que solo usan los sorteos; la web no lo pinta.
+- `config.rivalidades` admite un tercer elemento con el tipo (`historico`, `local`, `competitivo`); `app.js` solo mira los dos nombres.

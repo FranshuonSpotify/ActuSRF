@@ -131,7 +131,8 @@ function crest(e,size){
 }
 
 function derbi(a,b){
-  if(RIVALIDADES.some(function(r){ return (r[0]===a&&r[1]===b)||(r[0]===b&&r[1]===a); })) return {t:T('badge.derbi','Derbi'),c:'badge-copa'};
+  var riv=(bd.config&&Array.isArray(bd.config.rivalidades))?bd.config.rivalidades:RIVALIDADES;
+  if(riv.some(function(r){ return (r[0]===a&&r[1]===b)||(r[0]===b&&r[1]===a); })) return {t:T('badge.derbi','Derbi'),c:'badge-copa'};
   return null;
 }
 /* Icono de división: en Copa se cruzan Superliga y Ascenso, y hay que poder
@@ -1922,7 +1923,7 @@ window.renderFaq=renderFaq;
 var QUOTES=[
   {t:'Gracias a esta liga podemos seguir disfrutando el juego y crear una comunidad del juego de nuestras infancias además de todo el trabajo que hay detrás de ella.',a:'exsuperliga',s:'Totti Alcresise',i:'assets/totti_alcresise.webp',n:9.5},
   {t:'Gracias a esta liga aprendí muchas cosas, entre ellas, a saber aceptar consejos. Personalmente, creo que la liga es lo que mantendrá viva a la comunidad del juego.',a:'ascenso',s:'manueljoinazuma788',i:'assets/manu.webp',n:9.6},
-  {t:'Llevo tres ligas distintas probadas y esta es la única donde perder no se siente como una excusa de mala suerte del rival.',a:'exjugador',s:'Contenido de ejemplo',i:'assets/payo-aguao.webp',n:9.2}
+  {t:'Llevo tres ligas distintas probadas y esta es la única donde perder no se siente como una excusa de mala suerte del rival.',a:'exsuperliga',s:'Payo Aguao',i:'assets/payo-aguao.webp',n:9.2}
 ];
 function renderQuotes(){
   /* QUOTES es el respaldo: si el archivo trae reseñas propias mandan ellas, con

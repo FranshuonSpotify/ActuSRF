@@ -37,3 +37,26 @@ const ok = (m) => console.log('  ok  ' + m);
   ok('T5: conferencias 7/6, calendarios 12/10, play-off, torneo, conference y copa 4-3-3-3');
 }
 
+
+/* -- sorteo con estrellas, derbis y huecos fijos ----------------------- */
+{
+  const nom = Array.from({length:13}, (_, i) => 'Club' + (i + 1));
+  const estrellas = {}; nom.forEach((n, i) => { estrellas[n] = i < 4 ? 5 : i < 8 ? 3 : 1; });
+  const derbis = [['Club1','Club2','local'], ['Club3','Club4','competitivo'], ['Club5','Club6','historico']];
+  const junto = (g, a, b) => g.some(x => x.includes(a) && x.includes(b));
+  const conf = C.sorteoEquilibrado(nom, [7,6], {estrellas, derbis, sorteo:'conferencia', fijos:{Club9:1}, semilla:4});
+  assert.deepStrictEqual(conf.grupos.map(g => g.length), [7,6]);
+  assert.ok(conf.grupos[1].includes('Club9'), 'respeta el fijado');
+  assert.strictEqual(conf.rotas.length, 0);
+  assert.ok(junto(conf.grupos,'Club1','Club2') && !junto(conf.grupos,'Club3','Club4') && junto(conf.grupos,'Club5','Club6'));
+  // sin derbis que lo impidan, los de 5 estrellas van mitad y mitad
+  const libre = C.sorteoEquilibrado(nom, [7,6], {estrellas, semilla:4});
+  const cinco = libre.grupos.map(g => g.filter(n => estrellas[n] === 5).length);
+  assert.deepStrictEqual(cinco, [2,2], 'los 5 estrellas se reparten');
+  const copa = C.sorteoEquilibrado(nom, [4,3,3,3], {estrellas, derbis, sorteo:'copa', semilla:4});
+  assert.strictEqual(copa.rotas.length, 0);
+  assert.ok(junto(copa.grupos,'Club1','Club2') && !junto(copa.grupos,'Club3','Club4') && !junto(copa.grupos,'Club5','Club6'));
+  const mal = C.sorteoEquilibrado(nom, [7,6], {derbis:[['Club1','Club2','local']], fijos:{Club1:0, Club2:1}, semilla:1});
+  assert.strictEqual(mal.rotas.length, 1, 'avisa de la regla imposible');
+  ok('sorteo equilibrado: estrellas, derbis y fijos');
+}
