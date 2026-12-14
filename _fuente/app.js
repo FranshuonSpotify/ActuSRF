@@ -1176,6 +1176,12 @@ function openPlayer(teamId,nameEnc){
        snapshot —etapas antiguas de clubes que ya no existen— se cae a las
        etiquetas del archivo. */
     var temporadas=temporadasEnClub(j.nombre, h.equipo_id);
+    /* Los snapshots van por club, no por etapa: con una vuelta al mismo club
+       cada fila sólo cuenta las temporadas de su propio tramo. */
+    if(etapas.some(function(o){ return o!==h && o.equipo_id===h.equipo_id; })){
+      var d0=seasonNum(h.temporada_inicio||h.temporada), d1=seasonNum(h.temporada_fin||h.temporada);
+      temporadas=temporadas.filter(function(t){ return (d0==null||t>=d0) && (activo||d1==null||t<=d1); });
+    }
     /* La temporada en curso cuenta aunque no haya terminado, pero sólo en la
        etapa abierta y si el club ya ha jugado algo en ella. Una etapa
        cerrada termina en la última temporada archivada en la que jugó: quien
